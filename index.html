@@ -5,6 +5,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>イベントチラシ 入力</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=BIZ+UDPGothic:wght@400;700&display=block">
+<!-- チラシの見た目と組み立て（PC 側の PDF 作りと同じもの）。GitHub Pages では同じ場所に置いてある -->
+<link rel="stylesheet" href="flyer.css">
+<script src="flyer.js"></script>
+<!-- 画面の見た目を画像にする部品（MIT）。PDF にするときだけ使う -->
+<script src="https://cdn.jsdelivr.net/npm/modern-screenshot@4.7.0/dist/index.js" defer></script>
 <style>
   :root {
     --main: #b8312f; --main-soft: #fbeceb;
@@ -81,6 +87,25 @@
   .done { text-align: center; padding: 60px 16px; }
   .done .big { font-size: 26px; font-weight: 700; color: var(--ok); }
   .done button { margin-top: 24px; min-height: 52px; padding: 0 24px; font-size: 17px; border-radius: 12px; border: 2px solid var(--main); background: #fff; color: var(--main); font-weight: 700; }
+  .submit-bar .btns { display: flex; gap: 8px; max-width: 760px; margin: 0 auto; }
+  .submit-bar .btns button { flex: 1; }
+  .submit-bar #finish { background: #fff; color: var(--main); border: 2px solid var(--main); }
+  .edit { max-width: 860px; margin: 0 auto; padding: 12px 10px 170px; }
+  .edit-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .edit-top button { min-height: 44px; padding: 0 14px; font-size: 15px; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); white-space: nowrap; }
+  .edit-top .hint { margin: 0; }
+  .sheet-wrap { width: 100%; overflow: hidden; background: #fff; border-radius: 4px; box-shadow: 0 2px 14px rgba(0,0,0,.18); }
+  .sheet { width: 794px; transform-origin: 0 0; }
+  .sheet .pic { cursor: grab; touch-action: none; }
+  .sheet .pic.sel { outline: 4px solid #1e88e5; outline-offset: -4px; z-index: 2; }
+  .edit-bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.97); border-top: 1px solid var(--line); }
+  .edit-bar .in { max-width: 760px; margin: 0 auto; }
+  .zoom { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 15px; }
+  .zoom input { flex: 1; height: 32px; }
+  .zoom button { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; font-size: 14px; }
+  .edit-bar #make-pdf { display: block; width: 100%; min-height: 54px; font-size: 18px; font-weight: 700; border: none; border-radius: 12px; background: var(--main); color: #fff; }
+  .edit-bar #make-pdf:disabled { opacity: .55; }
+  .done a.dl { display: inline-block; margin-top: 16px; font-size: 16px; color: var(--main); }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -149,11 +174,30 @@
 <div class="done" id="done-view" hidden>
   <div class="big">送信しました ✓</div>
   <p id="done-name"></p>
+  <a class="dl" id="dl" hidden download>この端末にも PDF を保存する</a><br>
   <button type="button" id="again">続けて別のイベントを入力</button>
 </div>
 
 <div class="submit-bar" id="submit-bar">
-  <button type="button" id="send">送信する</button>
+  <div class="btns">
+    <button type="button" id="send">送るだけ</button>
+    <button type="button" id="finish" hidden>仕上げへ（PDF まで作る）</button>
+  </div>
+</div>
+
+<div class="edit" id="edit-view" hidden>
+  <div class="edit-top">
+    <button type="button" id="back">← 入力に戻る</button>
+    <p class="hint">写真を指（マウス）で動かすと、見せる所が変わります。写真をタップすると、下のつまみで大きさを変えられます。</p>
+  </div>
+  <div class="sheet-wrap" id="sheet-wrap"><div class="sheet" id="sheet"></div></div>
+  <div class="msg-err" id="edit-err" role="alert" hidden></div>
+</div>
+<div class="edit-bar" id="edit-bar" hidden>
+  <div class="in">
+    <div class="zoom"><span>大きさ</span><input type="range" id="zoom" min="100" max="300" step="5" value="100" disabled aria-label="写真の大きさ"><button type="button" id="reset" disabled>位置を戻す</button></div>
+    <button type="button" id="make-pdf">PDF にして保存</button>
+  </div>
 </div>
 
 <script>
@@ -175,7 +219,7 @@
     annai: ['例）可愛いひつじをお作り下さいね♡', '例）イメージです', '例）毛糸で作ります', '例）飾って下さいね☆彡'],
     houkoku: ['例）皆さま天然石選びに夢中です', '例）見せ合いっこ中(^-^)☆', '例）仕上がりはいかがでしたか？', '例）素敵なオルゴナイトが完成！']
   };
-  var state = { type: 'annai', slots: [[], [], [], []], submissionId: newId(), sending: false };
+  var state = { type: 'annai', slots: [[], [], [], []], crops: [[null, null], [null, null], [null, null], [null, null]], submissionId: newId(), sending: false };
   var $ = function (id) { return document.getElementById(id); };
 
   function newId() {
@@ -234,6 +278,7 @@
     pick.innerHTML = '<span>読み込み中…</span>';
     Promise.all(files.map(shrink)).then(function (urls) {
       state.slots[i] = base.concat(urls);
+      state.crops[i] = add ? [state.crops[i][0], null] : [null, null];
       drawSlot(i);
       clearErr(pick);
     }).catch(function (e) {
@@ -245,6 +290,7 @@
   // ×を押した写真だけ消す（2枚なら1枚に、1枚なら空に戻る）
   function removePhoto(i, k) {
     state.slots[i] = state.slots[i].filter(function (_, n) { return n !== k; });
+    state.crops[i] = state.crops[i].filter(function (_, n) { return n !== k; }).concat([null]);
     drawSlot(i);
   }
 
@@ -377,31 +423,20 @@
       return;
     }
     showErr('');
-    var payload = {
-      submissionId: state.submissionId,
-      type: state.type,
-      date: $('date').value,
-      title: $('title').value.trim(),
-      time: $('time').value.trim(),
-      fee: $('fee').value.trim(),
-      messageExtra: $('messageExtra').value.trim(),
-      reportBody: $('reportBody').value.trim(),
-      author: $('author').value.trim(),
-      photos: [0, 1, 2, 3].map(function (i) { return { images: state.slots[i], caption: $('cap' + i).value.trim() }; })
-    };
+    var payload = makePayload(false);
     state.sending = true;
     var btn = $('send');
     btn.disabled = true; btn.textContent = '送信中…（閉じずにお待ちください）';
     sendPayload(payload, function (r) {
-      state.sending = false; btn.disabled = false; btn.textContent = '送信する';
-      if (!r || !r.ok) { showErr((r && r.error) || '送信できませんでした。もう一度「送信する」を押してください。'); return; }
+      state.sending = false; btn.disabled = false; btn.textContent = '送るだけ';
+      if (!r || !r.ok) { showErr((r && r.error) || '送信できませんでした。もう一度「送るだけ」を押してください。'); return; }
       try { localStorage.removeItem(KEY); } catch (e) {}
       $('done-name').textContent = r.folderName || '';
       $('form-view').hidden = true; $('submit-bar').hidden = true; $('done-view').hidden = false;
       window.scrollTo(0, 0);
     }, function (e) {
       state.sending = false; btn.disabled = false; btn.textContent = 'もう一度送信する';
-      showErr('送信できませんでした（' + (e && e.message || e) + '）。電波の良い所で、もう一度「送信する」を押してください。入力は残っています。');
+      showErr('送信できませんでした（' + (e && e.message || e) + '）。電波の良い所で、もう一度「送るだけ」を押してください。入力は残っています。');
     });
   });
 
@@ -423,8 +458,265 @@
     }).then(ok).catch(ng);
   }
 
+  function makePayload(withCrops) {
+    return {
+      submissionId: state.submissionId,
+      type: state.type,
+      date: $('date').value,
+      title: $('title').value.trim(),
+      time: $('time').value.trim(),
+      fee: $('fee').value.trim(),
+      messageExtra: $('messageExtra').value.trim(),
+      reportBody: $('reportBody').value.trim(),
+      author: $('author').value.trim(),
+      photos: [0, 1, 2, 3].map(function (i) {
+        var p = { images: state.slots[i], caption: $('cap' + i).value.trim() };
+        if (withCrops) p.crops = state.crops[i].slice(0, state.slots[i].length);
+        return p;
+      })
+    };
+  }
+
+  // ---------- ② 仕上げ（チラシを画面で見て、写真の位置を決めて、PDF にする）----------
+  var FLYER_OK = !!(window.FlyerBuild && window.FlyerFit);
+  var cfgPromise = null, sel = null, pdfUrl = null;
+  if (FLYER_OK) {
+    $('finish').hidden = false;
+    cfgPromise = fetch('config.json').then(function (r) { if (!r.ok) throw new Error('config ' + r.status); return r.json(); });
+  }
+
+  function flyerData() {
+    var v = $('date').value, m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v), lab = dateLabel(v), year = m ? (+m[1]) + '年' : '';
+    return {
+      version: 1, type: state.type,
+      event: { date: v, year: year, dateLabel: lab, dateLabelFull: year + lab,
+               title: $('title').value.trim(), time: $('time').value.trim(), fee: $('fee').value.trim() },
+      photos: [0, 1, 2, 3].map(function (i) {
+        return { files: state.slots[i].map(function (_, k) { return 'p' + i + k; }),
+                 caption: $('cap' + i).value.trim(), crops: state.crops[i] };
+      }),
+      message: state.type === 'annai' ? { template: TEMPLATE.replace('{日付}', lab), extra: $('messageExtra').value.trim() } : null,
+      report: state.type === 'houkoku' ? { body: $('reportBody').value.trim() } : null
+    };
+  }
+
+  function fitScale() {
+    var wrap = $('sheet-wrap'), s = wrap.clientWidth / 794;
+    $('sheet').style.transform = 'scale(' + s + ')';
+    wrap.style.height = Math.round(1123 * s) + 'px';
+  }
+  window.addEventListener('resize', function () { if (!$('edit-view').hidden) fitScale(); });
+
+  function openEditor() {
+    var c = check();
+    if (c.miss.length) {
+      showErr('入っていない所があります: ' + c.miss.join('、'));
+      c.first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    showErr('');
+    cfgPromise.then(function (cfg) {
+      var sheet = $('sheet');
+      FlyerBuild(sheet, flyerData(), { cfg: cfg, assets: {}, photoUrl: function (f, i, k) { return state.slots[i][k]; } });
+      $('form-view').hidden = true; $('submit-bar').hidden = true;
+      $('edit-view').hidden = false; $('edit-bar').hidden = false;
+      $('edit-err').hidden = true;
+      fitScale();
+      select(null);
+      var imgs = Array.prototype.slice.call(sheet.querySelectorAll('img'));
+      return Promise.all(imgs.map(function (im) {
+        return im.complete ? 0 : new Promise(function (r) { im.onload = im.onerror = r; });
+      })).then(function () { return document.fonts ? document.fonts.ready : 0; }).then(function () {
+        var warns = FlyerFit(sheet);
+        bindPics();
+        if (warns.length) editErr('文字が多くて入りきらない所があります。入力に戻って短くしてください（' + warns.join('／') + '）');
+      });
+    }).catch(function (e) {
+      showErr('仕上げの画面を開けませんでした（' + (e && e.message || e) + '）。「送るだけ」で送ってください。');
+    });
+    window.scrollTo(0, 0);
+  }
+  function editErr(t) { var e = $('edit-err'); e.textContent = t; e.hidden = !t; }
+
+  function cropAt(i, k) {
+    var c = state.crops[i][k];
+    if (!c) { c = FlyerCropOf(null); state.crops[i][k] = c; }
+    return c;
+  }
+  function applyCrop(pic) {
+    var i = +pic.getAttribute('data-slot'), k = +pic.getAttribute('data-k');
+    pic.querySelector('img').setAttribute('style', FlyerCropStyle(cropAt(i, k)));
+  }
+  function select(pic) {
+    if (sel) sel.classList.remove('sel');
+    sel = pic;
+    $('zoom').disabled = $('reset').disabled = !pic;
+    if (!pic) { $('zoom').value = 100; return; }
+    pic.classList.add('sel');
+    $('zoom').value = Math.round(cropAt(+pic.getAttribute('data-slot'), +pic.getAttribute('data-k')).zoom * 100);
+  }
+  function bindPics() {
+    Array.prototype.forEach.call($('sheet').querySelectorAll('.pic'), function (pic) {
+      var drag = null;
+      pic.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        select(pic);
+        try { pic.setPointerCapture(e.pointerId); } catch (err) { /* 指を離したあとなど。捕まえられなくても動かせる */ }
+        drag = { x: e.clientX, y: e.clientY };
+      });
+      pic.addEventListener('pointermove', function (e) {
+        if (!drag) return;
+        var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        drag = { x: e.clientX, y: e.clientY };
+        var i = +pic.getAttribute('data-slot'), k = +pic.getAttribute('data-k'), c = cropAt(i, k);
+        var im = pic.querySelector('img'), r = pic.getBoundingClientRect();
+        var iw = im.naturalWidth || 1, ih = im.naturalHeight || 1;
+        var cs = Math.max(r.width / iw, r.height / ih);
+        var ow = iw * cs * c.zoom - r.width, oh = ih * cs * c.zoom - r.height;   // はみ出している量（画面の点）
+        if (ow > 1) c.x = Math.max(0, Math.min(100, c.x - dx / ow * 100));
+        if (oh > 1) c.y = Math.max(0, Math.min(100, c.y - dy / oh * 100));
+        applyCrop(pic);
+      });
+      function end() { drag = null; }
+      pic.addEventListener('pointerup', end);
+      pic.addEventListener('pointercancel', end);
+      pic.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        select(pic);
+        var c = cropAt(+pic.getAttribute('data-slot'), +pic.getAttribute('data-k'));
+        c.zoom = Math.max(1, Math.min(3, c.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08)));
+        $('zoom').value = Math.round(c.zoom * 100);
+        applyCrop(pic);
+      }, { passive: false });
+    });
+  }
+  $('zoom').addEventListener('input', function () {
+    if (!sel) return;
+    cropAt(+sel.getAttribute('data-slot'), +sel.getAttribute('data-k')).zoom = $('zoom').value / 100;
+    applyCrop(sel);
+  });
+  $('reset').addEventListener('click', function () {
+    if (!sel) return;
+    state.crops[+sel.getAttribute('data-slot')][+sel.getAttribute('data-k')] = null;
+    applyCrop(sel);
+    $('zoom').value = 100;
+  });
+  // 写真の外を押したら、選んでいる写真を外す
+  $('sheet-wrap').addEventListener('pointerdown', function (e) { if (!e.target.closest('.pic')) select(null); });
+  $('back').addEventListener('click', function () {
+    $('edit-view').hidden = true; $('edit-bar').hidden = true;
+    $('form-view').hidden = false; $('submit-bar').hidden = false;
+  });
+  $('finish').addEventListener('click', openEditor);
+
+  // JPEG 1枚を A4 の PDF にする（外の部品を使わずに、PDF の決まりどおりに組む）
+  function jpegToPdf(jpg, w, h) {
+    var enc = new TextEncoder(), parts = [], offs = [], len = 0;
+    function put(x) { var b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; }
+    function obj(n, body, stream) {
+      offs[n] = len;
+      put(n + ' 0 obj\n' + body);
+      if (stream) { put('stream\n'); put(stream); put('\nendstream'); }
+      put('\nendobj\n');
+    }
+    var W = 595.28, H = 841.89, content = enc.encode('q ' + W + ' 0 0 ' + H + ' 0 0 cm /Im0 Do Q');
+    put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+    obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>');
+    obj(4, '<< /Length ' + content.length + ' >>\n', content);
+    obj(5, '<< /Type /XObject /Subtype /Image /Width ' + w + ' /Height ' + h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>\n', jpg);
+    var xref = len, x = 'xref\n0 6\n0000000000 65535 f \n';
+    for (var n = 1; n <= 5; n++) x += ('000000000' + offs[n]).slice(-10) + ' 00000 n \n';
+    put(x + 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+    var out = new Uint8Array(len), p = 0;
+    parts.forEach(function (b) { out.set(b, p); p += b.length; });
+    return out;
+  }
+  function toBase64(bytes) {
+    var s = '', step = 0x8000;
+    for (var i = 0; i < bytes.length; i += step) s += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+    return btoa(s);
+  }
+
+  // チラシで使っている文字だけの書体を Google Fonts から取り寄せて、ページの中に埋め込む。
+  // 画像にする部品は外の書体のファイルを読めないので、こうしないと別の書体で描かれて並びが崩れる。
+  var FONT_CSS = 'https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=BIZ+UDPGothic:wght@400;700&display=block&text=';
+  function embedFonts(page) {
+    var chars = {};
+    (page.textContent + '0123456789（）()〒：:‐-ー～　 ').split('').forEach(function (c) { chars[c] = 1; });
+    var text = Object.keys(chars).join('');
+    return fetch(FONT_CSS + encodeURIComponent(text)).then(function (r) {
+      if (!r.ok) throw new Error('書体 ' + r.status);
+      return r.text();
+    }).then(function (css) {
+      var urls = css.match(/https:\/\/fonts\.gstatic\.com\/[^)\s'"]+/g) || [];
+      return Promise.all(urls.map(function (u) {
+        return fetch(u).then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
+          return [u, 'data:font/woff2;base64,' + toBase64(new Uint8Array(buf))];
+        });
+      })).then(function (pairs) {
+        pairs.forEach(function (x) { css = css.split(x[0]).join(x[1]); });
+        var st = document.getElementById('flyer-fonts');
+        if (!st) { st = document.createElement('style'); st.id = 'flyer-fonts'; document.head.appendChild(st); }
+        st.textContent = css;
+        return (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () { return css; });
+      });
+    });
+  }
+
+  // 原寸のチラシを画面の外に置いて撮る（画面では縮めて見せているので、そのまま撮ると粗くなる）
+  function capture(page, fontCss) {
+    var SCALE = 2.5;   // A4（794×1123 点）を 1985×2808 ピクセル＝約240dpi で描く
+    var shot = document.createElement('div');
+    shot.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;';
+    document.body.appendChild(shot);
+    shot.appendChild(page);
+    function putBack() { $('sheet').appendChild(page); if (shot.parentNode) shot.parentNode.removeChild(shot); }
+    var opt = { scale: SCALE, width: 794, height: 1123, backgroundColor: '#ffffff' };
+    if (fontCss) opt.font = { cssText: fontCss };
+    return modernScreenshot.domToCanvas(page, opt).then(function (canvas) {
+      putBack();
+      return new Promise(function (res) { canvas.toBlob(function (b) { res({ blob: b, w: canvas.width, h: canvas.height }); }, 'image/jpeg', 0.9); });
+    }, function (e) { putBack(); throw e; });
+  }
+
+  $('make-pdf').addEventListener('click', function () {
+    if (state.sending) return;
+    if (!window.modernScreenshot) { editErr('PDF を作る部品を読み込めていません。電波の良い所で、ページを開き直してください。'); return; }
+    var btn = $('make-pdf'), page = $('sheet').querySelector('.page');
+    state.sending = true; btn.disabled = true; btn.textContent = '書体を用意しています…';
+    editErr('');
+    select(null);
+    embedFonts(page).then(function (css) {
+      btn.textContent = 'PDF を作っています…';
+      return capture(page, css);
+    }).then(function (r) {
+      return r.blob.arrayBuffer().then(function (buf) { return jpegToPdf(new Uint8Array(buf), r.w, r.h); });
+    }).then(function (pdf) {
+      if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+      pdfUrl = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
+      btn.textContent = '送っています…（閉じずにお待ちください）';
+      var payload = makePayload(true);
+      payload.pdf = toBase64(pdf);
+      return new Promise(function (ok, ng) { sendPayload(payload, ok, ng); });
+    }).then(function (r) {
+      state.sending = false; btn.disabled = false; btn.textContent = 'PDF にして保存';
+      if (!r || !r.ok) { editErr((r && r.error) || '保存できませんでした。もう一度押してください。'); return; }
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      $('done-name').textContent = (r.pdfName || r.folderName || '') + ' を保存しました';
+      var dl = $('dl'); dl.href = pdfUrl; dl.setAttribute('download', r.pdfName || 'チラシ.pdf'); dl.hidden = false;
+      $('edit-view').hidden = true; $('edit-bar').hidden = true; $('done-view').hidden = false;
+      window.scrollTo(0, 0);
+    }).catch(function (e) {
+      state.sending = false; btn.disabled = false; btn.textContent = 'PDF にして保存';
+      editErr('うまくいきませんでした（' + (e && e.message || e) + '）。電波の良い所で、もう一度押してください。');
+    });
+  });
+
   $('again').addEventListener('click', function () {
-    state.slots = [[], [], [], []]; state.submissionId = newId();
+    state.slots = [[], [], [], []]; state.crops = [[null, null], [null, null], [null, null], [null, null]]; state.submissionId = newId();
+    $('dl').hidden = true;
     ['title', 'messageExtra', 'reportBody', 'date'].forEach(function (id) { $(id).value = ''; });
     for (var i = 0; i < 4; i++) { $('cap' + i).value = ''; drawSlot(i); }
     updatePreview(); saveDraft();
