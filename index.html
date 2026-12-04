@@ -426,19 +426,53 @@
     var payload = makePayload(false);
     state.sending = true;
     var btn = $('send');
-    btn.disabled = true; btn.textContent = '送信中…（閉じずにお待ちください）';
-    sendPayload(payload, function (r) {
+    btn.disabled = true; btn.textContent = 'チラシを PDF にしています…';
+    // 送るだけでも、写真の位置はおまかせ（顔が残る位置）で PDF まで作って一緒に送る。
+    // PDF が作れなかったときは、データだけ送る（こちらで PDF にする）。
+    autoPdf().then(function (pdf) {
+      if (pdf) payload.pdf = toBase64(pdf);
+    }, function () { /* PDF が作れなくても、データは送る */ }).then(function () {
+      btn.textContent = '送信中…（閉じずにお待ちください）';
+      sendPayload(payload, sentOk, sentNg);
+    });
+    function sentOk(r) {
       state.sending = false; btn.disabled = false; btn.textContent = '送るだけ';
       if (!r || !r.ok) { showErr((r && r.error) || '送信できませんでした。もう一度「送るだけ」を押してください。'); return; }
       try { localStorage.removeItem(KEY); } catch (e) {}
-      $('done-name').textContent = r.folderName || '';
+      $('done-name').textContent = r.pdfName ? (r.pdfName + ' を保存しました') : (r.folderName || '');
       $('form-view').hidden = true; $('submit-bar').hidden = true; $('done-view').hidden = false;
       window.scrollTo(0, 0);
-    }, function (e) {
+    }
+    function sentNg(e) {
       state.sending = false; btn.disabled = false; btn.textContent = 'もう一度送信する';
       showErr('送信できませんでした（' + (e && e.message || e) + '）。電波の良い所で、もう一度「送るだけ」を押してください。入力は残っています。');
-    });
+    }
   });
+
+  // 画面には出さずにチラシを組み立てて PDF（バイト列）にする。部品が無い・失敗したときは null
+  function autoPdf() {
+    if (!FLYER_OK || !window.modernScreenshot || !cfgPromise) return Promise.resolve(null);
+    var holder = document.createElement('div');
+    holder.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;';
+    document.body.appendChild(holder);
+    function done(x) { if (holder.parentNode) holder.parentNode.removeChild(holder); return x; }
+    return cfgPromise.then(function (cfg) {
+      var page = FlyerBuild(holder, flyerData(), { cfg: cfg, assets: {}, photoUrl: function (f, i, k) { return state.slots[i][k]; } });
+      var imgs = Array.prototype.slice.call(holder.querySelectorAll('img'));
+      return Promise.all(imgs.map(function (im) {
+        return im.complete ? 0 : new Promise(function (r) { im.addEventListener('load', r); im.addEventListener('error', r); });
+      })).then(function () { return document.fonts ? document.fonts.ready : 0; }).then(function () {
+        // おまかせの切り方は写真を読み込んだときに決まる。読み込み済みだった写真にも当てる
+        imgs.forEach(function (im) {
+          if (im.closest('.pic').getAttribute('data-auto') === '1') im.setAttribute('style', FlyerCropStyle(FlyerDefaultCrop(im.naturalWidth, im.naturalHeight)));
+        });
+        FlyerFit(holder);
+        return embedFonts(page);
+      }).then(function (css) { return capture(page, css); }).then(function (r) {
+        return r.blob.arrayBuffer().then(function (buf) { return jpegToPdf(new Uint8Array(buf), r.w, r.h); });
+      });
+    }).then(done, function (e) { done(); console.warn('PDF を作れませんでした', e); return null; });
+  }
 
   // Google の上（GAS の画面）で開いたときは google.script.run で、
   // 外（GitHub Pages）に置いたときは GAS の受け口（doPost）へ直接送る。
@@ -668,11 +702,11 @@
   // 原寸のチラシを画面の外に置いて撮る（画面では縮めて見せているので、そのまま撮ると粗くなる）
   function capture(page, fontCss) {
     var SCALE = 2.5;   // A4（794×1123 点）を 1985×2808 ピクセル＝約240dpi で描く
+    var inSheet = page.parentNode === $('sheet');
     var shot = document.createElement('div');
     shot.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;';
-    document.body.appendChild(shot);
-    shot.appendChild(page);
-    function putBack() { $('sheet').appendChild(page); if (shot.parentNode) shot.parentNode.removeChild(shot); }
+    if (inSheet) { document.body.appendChild(shot); shot.appendChild(page); }
+    function putBack() { if (inSheet) { $('sheet').appendChild(page); if (shot.parentNode) shot.parentNode.removeChild(shot); } }
     var opt = { scale: SCALE, width: 794, height: 1123, backgroundColor: '#ffffff' };
     if (fontCss) opt.font = { cssText: fontCss };
     return modernScreenshot.domToCanvas(page, opt).then(function (canvas) {
