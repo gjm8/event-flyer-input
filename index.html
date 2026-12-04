@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>イベントチラシ 入力</title>
+<style>
+  :root {
+    --main: #b8312f; --main-soft: #fbeceb;
+    --ink: #2b2522; --sub: #6b625c; --line: #e3dcd6; --bg: #f7f4f1; --card: #fff;
+    --ok: #2f7a4b; --err: #c62828;
+  }
+  body.houkoku { --main: #2f7a4b; --main-soft: #e8f3ec; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Hiragino Sans", "BIZ UDPGothic", "Yu Gothic", "Noto Sans JP", sans-serif;
+    font-size: 16px; color: var(--ink); background: var(--bg); line-height: 1.6;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 16px 14px 120px; }
+  h1 { font-size: 20px; margin: 4px 0 12px; }
+  .type-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .type-switch button {
+    min-height: 56px; font-size: 18px; font-weight: 700; border-radius: 12px;
+    border: 2px solid var(--line); background: var(--card); color: var(--sub); cursor: pointer;
+  }
+  .type-switch button[aria-pressed="true"] { border-color: var(--main); background: var(--main); color: #fff; }
+  .type-switch small { display: block; font-size: 12px; font-weight: 400; }
+  section.card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; border: 1px solid var(--line); }
+  label.f { display: block; font-weight: 700; margin: 0 0 6px; }
+  label.f .req { color: var(--main); font-size: 13px; margin-left: 4px; }
+  input[type=text], input[type=date], textarea {
+    width: 100%; font-size: 16px; padding: 10px 12px; min-height: 46px;
+    border: 1.5px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font-family: inherit;
+  }
+  textarea { min-height: 110px; resize: vertical; }
+  input:focus, textarea:focus { outline: none; border-color: var(--main); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .field + .field { margin-top: 12px; }
+  .hint { font-size: 13px; color: var(--sub); margin-top: 4px; }
+  .photos { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 768px) { .photos { grid-template-columns: 1fr 1fr; } }
+  .slot { border: 1.5px solid var(--line); border-radius: 12px; padding: 10px; background: #fff; }
+  .slot .num { font-weight: 700; margin-bottom: 6px; }
+  .pick {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 150px; border: 2px dashed var(--line); border-radius: 10px; background: var(--main-soft);
+    color: var(--main); font-weight: 700; cursor: pointer; overflow: hidden; position: relative;
+  }
+  .pick.dragover { border-color: var(--main); }
+  .pick img { width: 100%; height: 170px; object-fit: cover; display: block; border-radius: 6px; }
+  .pick.has { padding: 0; border-style: solid; background: #fff; }
+  .pick.two { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .pick .ph { position: relative; width: 100%; }
+  .pick .del {
+    position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; border-radius: 50%;
+    border: 2px solid #fff; background: rgba(0,0,0,.65); color: #fff; font-size: 22px; line-height: 1;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+  }
+  .slot-btns { display: flex; gap: 8px; margin: 8px 0; }
+  .slot-btns button { flex: 1; min-height: 44px; font-size: 15px; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); }
+  .slot input[type=file] { display: none; }
+  .pick .dd { display: none; font-weight: 400; font-size: 13px; }
+  @media (hover: hover) and (pointer: fine) { .pick .dd { display: block; } .pick span { text-align: center; } }
+  .preview {
+    white-space: pre-wrap; font-size: 14px; background: #faf8f6; border: 1px dashed var(--line);
+    border-radius: 10px; padding: 10px; color: var(--sub);
+  }
+  .err-field { border-color: var(--err) !important; }
+  .msg-err { color: var(--err); font-weight: 700; margin: 10px 0; }
+  .submit-bar {
+    position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    background: rgba(255,255,255,.96); border-top: 1px solid var(--line);
+  }
+  .submit-bar button {
+    display: block; width: 100%; max-width: 760px; margin: 0 auto; min-height: 54px; font-size: 18px; font-weight: 700;
+    border: none; border-radius: 12px; background: var(--main); color: #fff;
+  }
+  .submit-bar button:disabled { opacity: .55; }
+  .done { text-align: center; padding: 60px 16px; }
+  .done .big { font-size: 26px; font-weight: 700; color: var(--ok); }
+  .done button { margin-top: 24px; min-height: 52px; padding: 0 24px; font-size: 17px; border-radius: 12px; border: 2px solid var(--main); background: #fff; color: var(--main); font-weight: 700; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body class="annai">
+<main class="wrap" id="form-view">
+  <h1>イベントチラシ 入力</h1>
+
+  <div class="type-switch" role="group" aria-label="種類">
+    <button type="button" data-type="annai" aria-pressed="true">案内<small>開催前・FAX 用</small></button>
+    <button type="button" data-type="houkoku" aria-pressed="false">報告<small>開催後・ご様子</small></button>
+  </div>
+
+  <section class="card">
+    <div class="field">
+      <label class="f" for="date">開催日<span class="req">必須</span></label>
+      <input type="date" id="date" name="date">
+    </div>
+    <div class="field">
+      <label class="f" for="title"><span class="lbl-title">タイトル</span><span class="req">必須</span></label>
+      <input type="text" id="title" name="title" maxlength="40" placeholder="例）来年はひつじ年♡干支飾り作りイベント">
+      <div class="hint only-houkoku" hidden>チラシでは後ろに「イベントを開催しました」と付きます</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <label class="f">写真とコメント<span class="req">4枠とも必須・1枠に2枚まで</span></label>
+    <div class="hint" style="margin:-2px 0 8px">パソコンでは、写真を何枚かまとめてここへドラッグすると、空いている枠に順に入ります</div>
+    <div class="photos" id="photos"></div>
+  </section>
+
+  <section class="card only-annai">
+    <div class="row2">
+      <div>
+        <label class="f" for="time">時間</label>
+        <input type="text" id="time" name="time" value="13：30～16：30">
+      </div>
+      <div>
+        <label class="f" for="fee">参加費</label>
+        <input type="text" id="fee" name="fee" value="無料です！">
+      </div>
+    </div>
+    <div class="field">
+      <label class="f">メッセージ（定型文・自動）</label>
+      <div class="preview" id="msg-preview"></div>
+    </div>
+    <div class="field">
+      <label class="f" for="messageExtra">追記（あれば）</label>
+      <textarea id="messageExtra" name="messageExtra" placeholder="定型文のあとに付け足す文"></textarea>
+    </div>
+  </section>
+
+  <section class="card only-houkoku" hidden>
+    <label class="f" for="reportBody">ご様子報告<span class="req">必須</span></label>
+    <textarea id="reportBody" name="reportBody" rows="5" placeholder="例）本日は天然石の細石を使い、オルゴナイト作りイベントを開催しました。…"></textarea>
+    <div class="hint">4行ほどが目安です</div>
+  </section>
+
+  <section class="card">
+    <label class="f" for="author">入力した人</label>
+    <input type="text" id="author" name="author" placeholder="例）石坂">
+  </section>
+
+  <div class="msg-err" id="err" role="alert" hidden></div>
+</main>
+
+<div class="done" id="done-view" hidden>
+  <div class="big">送信しました ✓</div>
+  <p id="done-name"></p>
+  <button type="button" id="again">続けて別のイベントを入力</button>
+</div>
+
+<div class="submit-bar" id="submit-bar">
+  <button type="button" id="send">送信する</button>
+</div>
+
+<script>
+(function () {
+  var TEMPLATE =
+    '　デイサービス「だんらんの家 上沢」では、週3回以上のイベント活動を行っております。\n' +
+    '実際に事業所の雰囲気を体験して頂きたく、{日付}に【イベント】を開催致します。\n' +
+    'ご利用者さま、ご家族さまにも是非、見学・体験をして頂ければと思います。\n' +
+    'お一人さまでも、お気軽にお越し下さいませ。';
+  var WEEK = ['日', '月', '火', '水', '木', '金', '土'];
+  var MAX_EDGE = 1600, QUALITY = 0.85;
+  // 送り先（GAS の受け口）。手元の模擬環境（localhost）では /exec に送る
+  var ENDPOINT = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+    ? '/exec'
+    : 'https://script.google.com/macros/s/AKfycbyP1Qo7oYrgdkii8VO90LkjmLIFaY-j-1a8TrlJ0eQsH1i_SDGPpC1Q60CpWrcMAJT7Ng/exec';
+  var KEY = 'eventFlyerDraft_v1';
+  var TEXT_IDS = ['date', 'title', 'time', 'fee', 'messageExtra', 'reportBody', 'author'];
+  var CAP_PH = {
+    annai: ['例）可愛いひつじをお作り下さいね♡', '例）イメージです', '例）毛糸で作ります', '例）飾って下さいね☆彡'],
+    houkoku: ['例）皆さま天然石選びに夢中です', '例）見せ合いっこ中(^-^)☆', '例）仕上がりはいかがでしたか？', '例）素敵なオルゴナイトが完成！']
+  };
+  var state = { type: 'annai', slots: [[], [], [], []], submissionId: newId(), sending: false };
+  var $ = function (id) { return document.getElementById(id); };
+
+  function newId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'id-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+  }
+
+  // ---------- 写真の枠 ----------
+  var photosEl = $('photos');
+  for (var i = 0; i < 4; i++) photosEl.appendChild(makeSlot(i));
+
+  function makeSlot(i) {
+    var el = document.createElement('div');
+    el.className = 'slot';
+    el.innerHTML =
+      '<div class="num">写真' + '①②③④'[i] + '</div>' +
+      '<div class="pick" tabindex="0" role="button" aria-label="写真' + (i + 1) + 'を選ぶ"><span>＋ 写真を選ぶ<small class="dd">（ここにドラッグでも可）</small></span></div>' +
+      '<div class="slot-btns" hidden><button type="button" class="b-add">＋2枚目</button><button type="button" class="b-redo">選び直す</button></div>' +
+      '<input type="file" accept="image/*" multiple>' +
+      '<input type="text" class="cap" id="cap' + i + '" maxlength="30" style="margin-top:8px">';
+    var pick = el.querySelector('.pick'), file = el.querySelector('input[type=file]');
+    var addMode = false;
+    pick.addEventListener('click', function (e) {
+      var del = e.target.closest && e.target.closest('.del');
+      if (del) { e.stopPropagation(); removePhoto(i, +del.getAttribute('data-k')); return; }
+      addMode = false; file.click();
+    });
+    pick.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); file.click(); } });
+    el.querySelector('.b-redo').addEventListener('click', function () { addMode = false; file.click(); });
+    el.querySelector('.b-add').addEventListener('click', function () { addMode = true; file.click(); });
+    file.addEventListener('change', function () { takeFiles(i, file.files, addMode); file.value = ''; });
+    el.addEventListener('dragover', function (e) { e.preventDefault(); e.stopPropagation(); pick.classList.add('dragover'); });
+    el.addEventListener('dragleave', function () { pick.classList.remove('dragover'); });
+    el.addEventListener('drop', function (e) { e.preventDefault(); e.stopPropagation(); pick.classList.remove('dragover'); takeFiles(i, e.dataTransfer.files, false); });
+    el.querySelector('.cap').addEventListener('input', saveDraft);
+    return el;
+  }
+
+  function imagesOf(fileList) {
+    return Array.prototype.slice.call(fileList || []).filter(function (f) { return /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name); });
+  }
+  // まとめて何枚か来たら、空いている枠に1枚ずつ順に入れる（start の枠から。start の枠は埋まっていても入れ替える）
+  function distribute(start, files) {
+    var order = [];
+    for (var k = 0; k < 4; k++) { var j = (start + k) % 4; if (j === start || state.slots[j].length === 0) order.push(j); }
+    files.slice(0, order.length).forEach(function (f, n) { takeFiles(order[n], [f], false); });
+    if (files.length > order.length) showErr('写真が多すぎます。入りきらなかった ' + (files.length - order.length) + ' 枚は入れていません。');
+  }
+  function takeFiles(i, fileList, add) {
+    var files = imagesOf(fileList);
+    if (!files.length) return;
+    if (files.length > 2 && !add) return distribute(i, files);
+    var base = add ? state.slots[i].slice(0, 1) : [];
+    files = files.slice(0, 2 - base.length);
+    var pick = photosEl.children[i].querySelector('.pick');
+    pick.innerHTML = '<span>読み込み中…</span>';
+    Promise.all(files.map(shrink)).then(function (urls) {
+      state.slots[i] = base.concat(urls);
+      drawSlot(i);
+      clearErr(pick);
+    }).catch(function (e) {
+      drawSlot(i);
+      showErr('写真を読み込めませんでした（' + (e && e.message || e) + '）。別の写真を選んでください。');
+    });
+  }
+
+  // ×を押した写真だけ消す（2枚なら1枚に、1枚なら空に戻る）
+  function removePhoto(i, k) {
+    state.slots[i] = state.slots[i].filter(function (_, n) { return n !== k; });
+    drawSlot(i);
+  }
+
+  function drawSlot(i) {
+    var el = photosEl.children[i], pick = el.querySelector('.pick'), imgs = state.slots[i];
+    pick.classList.toggle('has', imgs.length > 0);
+    pick.classList.toggle('two', imgs.length === 2);
+    pick.innerHTML = imgs.length ? imgs.map(function (u, k) {
+      return '<div class="ph"><img alt="" src="' + u + '"><button type="button" class="del" data-k="' + k + '" aria-label="この写真を消す">×</button></div>';
+    }).join('') : '<span>＋ 写真を選ぶ<small class="dd">（ここにドラッグでも可）</small></span>';
+    el.querySelector('.slot-btns').hidden = imgs.length === 0;
+    el.querySelector('.b-add').hidden = imgs.length !== 1;
+  }
+
+  // 長辺 MAX_EDGE に縮めて JPEG の dataURL にする（向きは写真の情報どおりに直す）
+  function shrink(file) {
+    function draw(src, w, h) {
+      var s = Math.min(1, MAX_EDGE / Math.max(w, h));
+      var c = document.createElement('canvas');
+      c.width = Math.round(w * s); c.height = Math.round(h * s);
+      var ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(src, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', QUALITY);
+    }
+    if (window.createImageBitmap) {
+      return createImageBitmap(file, { imageOrientation: 'from-image' })
+        .then(function (bmp) { return draw(bmp, bmp.width, bmp.height); })
+        .catch(function () { return viaImg(); });
+    }
+    return viaImg();
+    function viaImg() {
+      return new Promise(function (res, rej) {
+        var url = URL.createObjectURL(file), img = new Image();
+        img.onload = function () { try { res(draw(img, img.naturalWidth, img.naturalHeight)); } catch (e) { rej(e); } URL.revokeObjectURL(url); };
+        img.onerror = function () { rej(new Error('画像の形式を読めません')); };
+        img.src = url;
+      });
+    }
+  }
+
+  document.addEventListener('dragover', function (e) { e.preventDefault(); });
+  document.addEventListener('drop', function (e) {
+    e.preventDefault();
+    var files = imagesOf(e.dataTransfer && e.dataTransfer.files);
+    if (!files.length) return;
+    var first = 0; while (first < 4 && state.slots[first].length) first++;
+    if (first === 4) { showErr('4枠とも写真が入っています。入れ替えるときは、その枠の上に落としてください。'); return; }
+    distribute(first, files);
+  });
+
+  // ---------- 種類の切り替え ----------
+  Array.prototype.forEach.call(document.querySelectorAll('.type-switch button'), function (b) {
+    b.addEventListener('click', function () { setType(b.getAttribute('data-type')); saveDraft(); });
+  });
+  function setType(t) {
+    state.type = t;
+    document.body.className = t;
+    Array.prototype.forEach.call(document.querySelectorAll('.type-switch button'), function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-type') === t));
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.only-annai'), function (e) { e.hidden = t !== 'annai'; });
+    Array.prototype.forEach.call(document.querySelectorAll('.only-houkoku'), function (e) { e.hidden = t !== 'houkoku'; });
+    document.querySelector('.lbl-title').textContent = t === 'annai' ? 'タイトル' : 'イベント名';
+    $('title').placeholder = t === 'annai' ? '例）来年はひつじ年♡干支飾り作りイベント' : '例）しあわせを呼ぶ「オルゴナイト作り」';
+    for (var i = 0; i < 4; i++) $('cap' + i).placeholder = CAP_PH[t][i];
+  }
+
+  // ---------- 定型文プレビュー ----------
+  function dateLabel(v) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || '');
+    if (!m) return '〇月〇日(〇)';
+    var w = WEEK[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()];
+    return (+m[2]) + '月' + (+m[3]) + '日(' + w + ')';
+  }
+  function updatePreview() { $('msg-preview').textContent = TEMPLATE.replace('{日付}', dateLabel($('date').value)); }
+  $('date').addEventListener('input', updatePreview);
+  $('date').addEventListener('change', updatePreview);
+
+  // ---------- 下書き（文字だけ）----------
+  function saveDraft() {
+    var d = { type: state.type, caps: [] };
+    TEXT_IDS.forEach(function (id) { d[id] = $(id).value; });
+    for (var i = 0; i < 4; i++) d.caps.push($('cap' + i).value);
+    try { localStorage.setItem(KEY, JSON.stringify(d)); localStorage.setItem(KEY + '_author', $('author').value); } catch (e) {}
+  }
+  function loadDraft() {
+    var d = null;
+    try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+    if (d) {
+      TEXT_IDS.forEach(function (id) { if (d[id] != null && d[id] !== '') $(id).value = d[id]; });
+      (d.caps || []).forEach(function (c, i) { $('cap' + i).value = c || ''; });
+      setType(d.type === 'houkoku' ? 'houkoku' : 'annai');
+    } else setType('annai');
+    try { if (!$('author').value) $('author').value = localStorage.getItem(KEY + '_author') || ''; } catch (e) {}
+  }
+  TEXT_IDS.forEach(function (id) { $(id).addEventListener('input', saveDraft); });
+  // 入れたら赤枠を消す
+  document.addEventListener('input', function (e) { if (e.target.value && e.target.value.trim()) clearErr(e.target); });
+
+  // ---------- 送信 ----------
+  function showErr(t) { var e = $('err'); e.textContent = t; e.hidden = !t; }
+  function clearErr(el) { el.classList.remove('err-field'); }
+  function markErr(el) { el.classList.add('err-field'); }
+
+  function check() {
+    var miss = [], first = null;
+    function need(ok, el, name) { if (!ok) { miss.push(name); markErr(el); first = first || el; } else clearErr(el); }
+    need(/^\d{4}-\d{2}-\d{2}$/.test($('date').value), $('date'), '開催日');
+    need($('title').value.trim(), $('title'), state.type === 'annai' ? 'タイトル' : 'イベント名');
+    for (var i = 0; i < 4; i++) {
+      need(state.slots[i].length > 0, photosEl.children[i].querySelector('.pick'), '写真' + (i + 1));
+      need($('cap' + i).value.trim(), $('cap' + i), '写真' + (i + 1) + 'のコメント');
+    }
+    if (state.type === 'annai') {
+      need($('time').value.trim(), $('time'), '時間');
+      need($('fee').value.trim(), $('fee'), '参加費');
+    } else {
+      need($('reportBody').value.trim(), $('reportBody'), 'ご様子報告');
+    }
+    return { miss: miss, first: first };
+  }
+
+  $('send').addEventListener('click', function () {
+    if (state.sending) return;
+    var c = check();
+    if (c.miss.length) {
+      showErr('入っていない所があります: ' + c.miss.join('、'));
+      c.first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    showErr('');
+    var payload = {
+      submissionId: state.submissionId,
+      type: state.type,
+      date: $('date').value,
+      title: $('title').value.trim(),
+      time: $('time').value.trim(),
+      fee: $('fee').value.trim(),
+      messageExtra: $('messageExtra').value.trim(),
+      reportBody: $('reportBody').value.trim(),
+      author: $('author').value.trim(),
+      photos: [0, 1, 2, 3].map(function (i) { return { images: state.slots[i], caption: $('cap' + i).value.trim() }; })
+    };
+    state.sending = true;
+    var btn = $('send');
+    btn.disabled = true; btn.textContent = '送信中…（閉じずにお待ちください）';
+    sendPayload(payload, function (r) {
+      state.sending = false; btn.disabled = false; btn.textContent = '送信する';
+      if (!r || !r.ok) { showErr((r && r.error) || '送信できませんでした。もう一度「送信する」を押してください。'); return; }
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      $('done-name').textContent = r.folderName || '';
+      $('form-view').hidden = true; $('submit-bar').hidden = true; $('done-view').hidden = false;
+      window.scrollTo(0, 0);
+    }, function (e) {
+      state.sending = false; btn.disabled = false; btn.textContent = 'もう一度送信する';
+      showErr('送信できませんでした（' + (e && e.message || e) + '）。電波の良い所で、もう一度「送信する」を押してください。入力は残っています。');
+    });
+  });
+
+  // Google の上（GAS の画面）で開いたときは google.script.run で、
+  // 外（GitHub Pages）に置いたときは GAS の受け口（doPost）へ直接送る。
+  // 直接送るときは Google のログイン情報を付けないので、アカウントが複数入ったブラウザでも通る。
+  function sendPayload(payload, ok, ng) {
+    if (window.google && google.script && google.script.run) {
+      google.script.run.withSuccessHandler(ok).withFailureHandler(ng).submit(payload);
+      return;
+    }
+    fetch(ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    }).then(function (res) {
+      if (!res.ok) throw new Error('サーバーの返事が ' + res.status);
+      return res.json();
+    }).then(ok).catch(ng);
+  }
+
+  $('again').addEventListener('click', function () {
+    state.slots = [[], [], [], []]; state.submissionId = newId();
+    ['title', 'messageExtra', 'reportBody', 'date'].forEach(function (id) { $(id).value = ''; });
+    for (var i = 0; i < 4; i++) { $('cap' + i).value = ''; drawSlot(i); }
+    updatePreview(); saveDraft();
+    $('done-view').hidden = true; $('form-view').hidden = false; $('submit-bar').hidden = false;
+    window.scrollTo(0, 0);
+  });
+
+  loadDraft();
+  updatePreview();
+})();
+</script>
+</body>
+</html>
