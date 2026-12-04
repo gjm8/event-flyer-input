@@ -1,0 +1,201 @@
+/* イベントチラシ 共通の見た目（A4 縦・mm で固定の割り付け）
+ * PC 側の PDF 作り（render.py）と、Web で仕上げる画面（gas/index.html）の両方で使う。
+ * 決まり（2026-12-05 デザインレビューの仕様。案内は追記3行が入るよう、写真の行の間 3mm・申込み欄の下の行 10mm・文の箱 37.5mm に調整）:
+ *   - 各ブロックの高さは mm で固定。写真の枠は縮めない。文の増減は文字の大きさで吸収する
+ *   - 左右の余白 8mm・中身の幅 194mm。すべての左右の端をそろえる
+ *   - 文字は明るさ 45% 以下の色だけ（FAX で白黒になっても読める）。明るい色は飾りの線だけ
+ *   - 線は 0.25 / 0.35 / 0.6mm の3段。角丸 2mm。影・傾きは使わない
+ * すべて .page の中に閉じている（入力画面の見た目に影響しない）。
+ */
+@page { size: A4; margin: 0; }
+body.print { margin: 0; width: 210mm; height: 297mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+.page {
+  --ink: #2B2420; --sub: #5C5048; --rule: #4A3F38; --green: #2E6B45;
+  --head: "Zen Maru Gothic", "BIZ UDPGothic", "Yu Gothic", sans-serif;
+  --body: "BIZ UDPGothic", "Yu Gothic", "Noto Sans JP", sans-serif;
+  box-sizing: border-box; position: relative; overflow: hidden;
+  width: 210mm; height: 297mm; padding: 7mm 8mm 0;
+  display: flex; flex-direction: column;
+  background: #fff;
+  color: var(--ink); font-family: var(--body); font-size: 10.5pt; line-height: 1.5;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.page *, .page *::before, .page *::after { box-sizing: border-box; margin: 0; padding: 0; }
+.page.t-annai   { --main: #A8262B; --main-dk: #7A1B1F; --deco: #C9A55A; --soft: #F8EFE2; --cap: #F6ECE4; --accent: #A8262B; }
+.page.t-houkoku { --main: #2F6B45; --main-dk: #1F4A30; --deco: #B9D3B0; --soft: #EEF4EA; --cap: #F3F1E6; --accent: #B4561E; }
+.page > * { flex: 0 0 auto; }
+
+/* ---------- 大見出し ---------- */
+.page .hd { height: 12mm; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+.page.t-annai .hd-title {
+  font-family: var(--head); font-weight: 900; font-size: 25pt; line-height: 1; letter-spacing: .08em; color: var(--main);
+  padding-top: .5mm;
+}
+.page.t-annai .hd::after {
+  content: ""; display: block; width: 75%; height: 1.6mm; margin-top: 1.6mm;
+  border-top: .6mm solid var(--main); border-bottom: .25mm solid var(--main);
+}
+.page.t-houkoku .hd { justify-content: center; }
+.page.t-houkoku .hd-title {
+  width: 120mm; height: 11mm; border-radius: 5.5mm; background: var(--main); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--head); font-weight: 900; font-size: 20pt; line-height: 1; letter-spacing: .14em;
+}
+
+/* ---------- 事業所の帯 ---------- */
+.page .org {
+  height: 10mm; margin-top: 2.5mm; display: flex; align-items: stretch;
+  background: var(--soft); border: .35mm solid var(--deco); border-radius: 2mm;
+}
+.page .org > span { display: flex; align-items: center; justify-content: center; position: relative; }
+.page .org-kind { flex: 0 0 36mm; font-family: var(--head); font-weight: 700; font-size: 11pt; color: var(--main); }
+.page .org-name { flex: 1 1 auto; font-family: var(--head); font-weight: 900; font-size: 18pt; letter-spacing: .08em; color: var(--green); }
+.page .org-no { flex: 0 0 44mm; flex-direction: column; line-height: 1.15; }
+.page .org-no small { font-size: 7.5pt; color: var(--sub); }
+.page .org-no b { font-size: 11.5pt; font-weight: 700; letter-spacing: .05em; }
+/* 区切りの「＞」（線 0.35mm・飾りの線の色） */
+.page .org-name::before, .page .org-no::before {
+  content: ""; position: absolute; left: -1.5mm; top: 50%; width: 3mm; height: 7mm; transform: translateY(-50%);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 70'%3E%3Cpolyline points='3,2 27,35 3,68' fill='none' stroke='%23C9A55A' stroke-width='3.5' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+.page.t-houkoku .org-name::before, .page.t-houkoku .org-no::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 70'%3E%3Cpolyline points='3,2 27,35 3,68' fill='none' stroke='%237FA77A' stroke-width='3.5' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* ---------- 日付＋タイトル ---------- */
+.page .lead { margin-top: 2.5mm; display: flex; align-items: center; gap: 3mm; }
+.page.t-annai .lead { height: 14mm; }
+.page.t-houkoku .lead { height: 17mm; }
+.page.t-annai .lead-date {
+  flex: 0 0 44mm; height: 11mm; border: .6mm solid var(--main); border-radius: 5.5mm; background: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--head); font-weight: 900; font-size: 14pt; line-height: 1;
+}
+.page.t-annai .lead-date small { font-size: 10pt; margin-left: .5mm; align-self: flex-end; padding-bottom: 3mm; }
+.page.t-houkoku .lead-date {
+  flex: 0 0 34mm; height: 15mm; border: .6mm solid var(--main-dk); border-radius: 2mm; background: #fff;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15;
+  font-family: var(--head);
+}
+.page.t-houkoku .lead-date small { font-size: 10pt; font-weight: 700; }
+.page.t-houkoku .lead-date span { font-size: 14pt; font-weight: 900; }
+.page .lead-title { flex: 1 1 auto; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.page.t-annai .lead-title { background: var(--soft); border: .35mm solid var(--deco); border-radius: 2mm; padding: 0 3mm; }
+.page .lead-title .fit-line {
+  display: block; max-width: 100%; text-align: center; white-space: nowrap; overflow: hidden;
+  font-family: var(--head); font-weight: 900; line-height: 1.2;
+}
+.page.t-annai .lead-title .fit-line { font-size: 20pt; color: var(--main); }
+.page.t-houkoku .lead-title .fit-line { font-size: 18pt; color: var(--accent); }
+.page .lead-title .fit-line.two { white-space: normal; text-wrap: balance; }
+.page .lead-suffix { font-family: var(--head); font-weight: 700; font-size: 11pt; color: var(--ink); line-height: 1.3; }
+.page .lead-logo { flex: 0 0 32mm; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.page .lead-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.page .logo-sub { font-size: 6.5pt; color: var(--green); letter-spacing: .05em; }
+.page .logo-main { font-family: var(--head); font-weight: 900; font-size: 15pt; color: #9A4A12; line-height: 1.1; white-space: nowrap; }
+.page .logo-main em { font-style: normal; color: var(--green); font-size: 18pt; }
+
+/* ---------- 写真 2×2（枠は mm で固定） ---------- */
+.page .photos { margin-top: 3mm; display: grid; grid-template-columns: 94.5mm 94.5mm; column-gap: 5mm; row-gap: 4.5mm; }
+.page.t-annai .photos   { height: 117mm; grid-template-rows: 57mm 57mm; row-gap: 3mm; }
+.page.t-houkoku .photos { height: 134.5mm; grid-template-rows: 65mm 65mm; }
+.page .cell {
+  display: flex; flex-direction: column; overflow: hidden; min-width: 0;
+  border: .35mm solid var(--deco); border-radius: 2mm; background: #fff;
+}
+.page .ph { position: relative; flex: 1 1 auto; min-height: 0; display: flex; gap: 1.2mm; background: #fff; }
+.page .pic { position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; background: #fff; }
+.page .pic::after { content: ""; position: absolute; inset: 0; border: .25mm solid rgba(74, 63, 56, .45); pointer-events: none; }
+.page .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; -webkit-user-drag: none; }
+.page .cap {
+  flex: 0 0 7.5mm; height: 7.5mm; display: flex; align-items: center; justify-content: center; text-align: center;
+  background: var(--cap); border-top: .25mm solid var(--deco); padding: 0 2mm; overflow: hidden;
+}
+.page .cap .fit-line { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; font-weight: 700; font-size: 11pt; line-height: 1.2; }
+.page .photos.cap2 .cap .fit-line { white-space: normal; font-size: 8.5pt; line-height: 1.25; }
+
+/* ---------- 案内: 定型文＋追記 ---------- */
+.page .msg {
+  height: 37.5mm; margin-top: 3mm; padding: 2.5mm 5mm; overflow: hidden;
+  border: .35mm solid var(--deco); border-radius: 2mm; background: #fff;
+  display: flex; flex-direction: column; justify-content: center;
+}
+.page .msg .fit-box { font-size: 10.5pt; line-height: 1.6; white-space: pre-wrap; }
+.page .msg .extra { display: block; margin-top: 1.5mm; color: var(--main-dk); font-weight: 700; }
+
+/* ---------- 案内: 日時・参加費 ---------- */
+.page table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+.page .info { height: 16mm; margin-top: 2.5mm; }
+.page .info th, .page .info td { height: 8mm; border: .3mm solid var(--rule); vertical-align: middle; }
+.page .info th { width: 40mm; background: var(--main); color: #fff; font-family: var(--head); font-weight: 700; font-size: 11pt; letter-spacing: .08em; text-align: center; }
+.page .info td { padding-left: 5mm; font-weight: 700; font-size: 13pt; letter-spacing: .03em; }
+.page .info td.fee { font-family: var(--head); font-weight: 900; font-size: 14pt; color: var(--main); }
+
+/* ---------- 案内: 参加申込み ---------- */
+.page .apply { height: 34mm; margin-top: 3mm; display: flex; flex-direction: column; }
+.page .apply-title { height: 6mm; font-family: var(--head); font-weight: 900; font-size: 11.5pt; color: var(--main-dk); line-height: 6mm; }
+.page .apply-title::before { content: "◆"; color: var(--main); margin-right: .5mm; }
+.page .apply table { border: .6mm solid var(--rule); }
+.page .apply col.c1 { width: 34mm; } .page .apply col.c3 { width: 26mm; } .page .apply col.c4 { width: 50mm; }
+.page .apply th, .page .apply td { height: 9mm; border: .25mm solid var(--rule); vertical-align: middle; font-size: 9.5pt; }
+.page .apply tr.tall th, .page .apply tr.tall td { height: 10mm; }
+.page .apply th { background: var(--soft); text-align: left; padding-left: 2.5mm; font-weight: 700; }
+.page .apply td.unit { text-align: right; padding-right: 3mm; }
+.page .apply td.note { vertical-align: top; padding: 1mm 2.5mm; font-size: 8pt; color: var(--sub); }
+
+/* ---------- 案内: 連絡先・FAX ---------- */
+.page .foot { height: 13mm; margin-top: 3mm; border-top: .35mm solid var(--main); display: flex; align-items: center; }
+.page .foot-who { flex: 1 1 50%; padding-right: 4mm; }
+.page .foot-name { font-family: var(--head); font-weight: 900; font-size: 13pt; line-height: 1.25; }
+.page .foot-staff { font-size: 9.5pt; }
+.page .foot-adr { flex: 1 1 50%; border-left: .25mm solid var(--rule); padding-left: 4mm; font-size: 9.5pt; line-height: 1.45; }
+.page .faxline { height: 10mm; margin-top: 1.5mm; display: flex; align-items: center; justify-content: center; gap: 4mm; }
+.page .faxline-lead { font-weight: 700; font-size: 10pt; }
+.page .faxline-no {
+  height: 10mm; padding: 0 8mm; border-radius: 5mm; background: var(--main); color: #fff;
+  display: flex; align-items: center; font-family: var(--head); font-weight: 900; font-size: 20pt; letter-spacing: .04em;
+}
+
+/* ---------- 報告: 見出しの札＋文の箱 ---------- */
+.page .sec { position: relative; margin-top: 3mm; padding-top: 3.5mm; }
+.page .sec.rep { height: 40.5mm; }
+.page .sec.intro { height: 28.5mm; }
+.page .sec-h {
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 1;
+  height: 7mm; padding: 0 10mm; border-radius: 3.5mm; white-space: nowrap;
+  display: flex; align-items: center; font-family: var(--head); font-weight: 700; font-size: 11.5pt; letter-spacing: .15em; line-height: 1;
+}
+.page .rep .sec-h { background: var(--accent); color: #fff; }
+.page .intro .sec-h { background: #fff; border: .4mm solid var(--main); color: var(--main-dk); }
+.page .sec-body {
+  height: 100%; padding: 4.5mm 5mm 2mm; overflow: hidden;
+  border: .35mm solid var(--deco); border-radius: 2mm; background: #fff;
+  display: flex; flex-direction: column; justify-content: center;
+}
+.page .rep .fit-box { font-size: 10.5pt; line-height: 1.6; white-space: pre-wrap; }
+.page .intro .fit-box { font-size: 9pt; line-height: 1.5; white-space: pre-wrap; }
+
+/* ---------- 報告: 連絡先 ---------- */
+.page .rfoot {
+  height: 24mm; margin-top: 3mm; padding: 2mm 3mm; display: flex; align-items: center; gap: 4mm;
+  border: .35mm solid var(--deco); border-radius: 2mm; background: #fff;
+}
+.page .rfoot-qr { flex: 0 0 20mm; width: 20mm; height: 20mm; object-fit: contain; }
+.page .rfoot-mid { flex: 1 1 auto; font-size: 9.5pt; line-height: 1.45; }
+.page .rfoot-mid .foot-name { color: var(--main-dk); }
+.page .rfoot-con { flex: 0 0 62mm; display: flex; flex-direction: column; gap: 1mm; }
+.page .rfoot-lead { text-align: center; font-weight: 700; font-size: 9.5pt; line-height: 1.3; }
+.page .rfoot-tel, .page .rfoot-fax {
+  height: 7.5mm; border-radius: 3.75mm; display: flex; align-items: center; justify-content: center;
+  font-family: var(--head); font-weight: 900; font-size: 13pt; letter-spacing: .04em;
+}
+.page .rfoot-tel { background: var(--main); color: #fff; }
+.page .rfoot-fax { background: #fff; border: .35mm solid var(--main); color: var(--main-dk); }
+
+/* 背景の画像を置いたとき（assets/annai_bg.png など） */
+.page.has-bg { background: var(--bg) center / cover no-repeat, #fff; }
+
+/* 書体が読めなかったときでも並びが崩れないよう、1行で見せる所は折り返さない */
+.page .lead-date, .page .lead-date *, .page .org > span, .page .org-no *, .page .info td, .page .info th,
+.page .faxline-no, .page .faxline-lead, .page .rfoot-tel, .page .rfoot-fax, .page .sec-h, .page .hd-title { white-space: nowrap; }
