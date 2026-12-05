@@ -20,6 +20,9 @@ body.print { margin: 0; width: 210mm; height: 297mm; -webkit-print-color-adjust:
   background: #fff;
   color: var(--ink); font-family: var(--body); font-size: 10.5pt; line-height: 1.5;
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  /* スマホのブラウザが文字だけを自動で大きくするのを止める（2026-12-05 スマホで作った PDF の文字が約1.27倍に出てはみ出した）。
+     チラシは mm で固定の割り付けなので、文字だけ大きくなると枠からあふれる。入力画面の文字には効かない（.page の中だけ） */
+  -webkit-text-size-adjust: none; text-size-adjust: none;
 }
 .page *, .page *::before, .page *::after { box-sizing: border-box; margin: 0; padding: 0; }
 .page.t-annai   { --main: #A8262B; --main-dk: #7A1B1F; --deco: #C9A55A; --soft: #F8EFE2; --cap: #F6ECE4; --accent: #A8262B; }
