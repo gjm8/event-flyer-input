@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>イベントチラシ 入力</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=BIZ+UDPGothic:wght@400;700&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@700;900&family=BIZ+UDPGothic:wght@400;700&family=Barlow+Semi+Condensed:wght@800&display=block">
 <!-- チラシの見た目と組み立て（PC 側の PDF 作りと同じもの）。GitHub Pages では同じ場所に置いてある -->
 <link rel="stylesheet" href="flyer.css">
 <script src="flyer.js"></script>
@@ -24,7 +24,7 @@
     font-family: "Hiragino Sans", "BIZ UDPGothic", "Yu Gothic", "Noto Sans JP", sans-serif;
     font-size: 16px; color: var(--ink); background: var(--bg); line-height: 1.6;
   }
-  .wrap { max-width: 760px; margin: 0 auto; padding: 16px 14px 120px; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 16px 14px 4px; }
   h1 { font-size: 20px; margin: 4px 0 12px; }
   .type-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
   .type-switch button {
@@ -75,9 +75,10 @@
   }
   .err-field { border-color: var(--err) !important; }
   .msg-err { color: var(--err); font-weight: 700; margin: 10px 0; }
+  /* 送るだけ／仕上げへ は、画面の下に貼り付けず入力欄の最後に置く（2026-12-05 社長: スマホでキーボードが出ている間は、
+     下に貼り付けたボタンがキーボードの裏に回って、閉じるまで押せなかった） */
   .submit-bar {
-    position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
-    background: rgba(255,255,255,.96); border-top: 1px solid var(--line);
+    padding: 4px 14px calc(28px + env(safe-area-inset-bottom));
   }
   .submit-bar button {
     display: block; width: 100%; max-width: 760px; margin: 0 auto; min-height: 54px; font-size: 18px; font-weight: 700;
@@ -457,14 +458,15 @@
     document.body.appendChild(holder);
     function done(x) { if (holder.parentNode) holder.parentNode.removeChild(holder); return x; }
     return cfgPromise.then(function (cfg) {
-      var page = FlyerBuild(holder, flyerData(), { cfg: cfg, assets: {}, photoUrl: function (f, i, k) { return state.slots[i][k]; } });
+      var page = FlyerBuild(holder, flyerData(), { cfg: cfg, assetBase: 'assets/', photoUrl: function (f, i, k) { return state.slots[i][k]; } });
       var imgs = Array.prototype.slice.call(holder.querySelectorAll('img'));
       return Promise.all(imgs.map(function (im) {
         return im.complete ? 0 : new Promise(function (r) { im.addEventListener('load', r); im.addEventListener('error', r); });
       })).then(function () { return document.fonts ? document.fonts.ready : 0; }).then(function () {
         // おまかせの切り方は写真を読み込んだときに決まる。読み込み済みだった写真にも当てる
         imgs.forEach(function (im) {
-          if (im.closest('.pic').getAttribute('data-auto') === '1') im.setAttribute('style', FlyerCropStyle(FlyerDefaultCrop(im.naturalWidth, im.naturalHeight)));
+          var pic = im.closest('.pic');   // ロゴやイラストは写真ではないので飛ばす
+          if (pic && pic.getAttribute('data-auto') === '1') im.setAttribute('style', FlyerCropStyle(FlyerDefaultCrop(im.naturalWidth, im.naturalHeight)));
         });
         FlyerFit(holder);
         return embedFonts(page);
@@ -551,7 +553,7 @@
     showErr('');
     cfgPromise.then(function (cfg) {
       var sheet = $('sheet');
-      FlyerBuild(sheet, flyerData(), { cfg: cfg, assets: {}, photoUrl: function (f, i, k) { return state.slots[i][k]; } });
+      FlyerBuild(sheet, flyerData(), { cfg: cfg, assetBase: 'assets/', photoUrl: function (f, i, k) { return state.slots[i][k]; } });
       $('form-view').hidden = true; $('submit-bar').hidden = true;
       $('edit-view').hidden = false; $('edit-bar').hidden = false;
       $('edit-err').hidden = true;
@@ -675,7 +677,7 @@
 
   // チラシで使っている文字だけの書体を Google Fonts から取り寄せて、ページの中に埋め込む。
   // 画像にする部品は外の書体のファイルを読めないので、こうしないと別の書体で描かれて並びが崩れる。
-  var FONT_CSS = 'https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=BIZ+UDPGothic:wght@400;700&display=block&text=';
+  var FONT_CSS = 'https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@700;900&family=BIZ+UDPGothic:wght@400;700&family=Barlow+Semi+Condensed:wght@800&display=block&text=';
   function embedFonts(page) {
     var chars = {};
     (page.textContent + '0123456789（）()〒：:‐-ー～　 ').split('').forEach(function (c) { chars[c] = 1; });

@@ -1,12 +1,12 @@
-/* イベントチラシ（案内・報告）を組み立てる共通の部品。
+/* イベントチラシ（案内・報告）を組み立てる共通のスクリプト。
  * こちらの PDF 作り（generator/render.py）と、Web で仕上げる画面（gas/index.html）の両方で使う。
- * 見た目は flyer.css。並びと中身だけをここで作る。
+ * 見た目は flyer.css。並びと中身だけをここで作る。デザインは 2026-12-07 の A2案（社長決定）。
  *
  *   FlyerBuild(root, data, opt) … root の中にチラシ1枚（.page）を作る
  *     data: data.json と同じ形
  *     opt.cfg: generator/config.json の中身（事業所の固定情報・決まった文）
  *     opt.photoUrl(file, slotIndex, k): 写真の URL を返す
- *     opt.assets: { logo, qr, bg }（無ければ文字のロゴなど）
+ *     opt.assetBase: ロゴ・QR・イラストの置き場所（最後に / を付ける）。中身は template/assets/
  *   FlyerFit(root) … 枠に入りきらない文字を縮める。入りきらなかった所の一覧を返す
  *   FlyerCropStyle(c) … 写真の切り方 {x, y, zoom} を img の style にする
  */
@@ -14,6 +14,8 @@
   'use strict';
 
   var DEFAULT_CROP = { x: 50, y: 35, zoom: 1 };
+  // 種類ごとのイラスト: 見出しの横のザカさん／文の横のザカさん。種類を増やすときはここと flyer.css の色を足す
+  var ART = { annai: { head: 'z_mega.png', msg: 'z_douzo.png' }, houkoku: { head: 'z_cam.png', msg: 'z_clap.png' } };
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -25,6 +27,7 @@
     for (var i = 1; i < arguments.length; i++) if (arguments[i]) parent.appendChild(arguments[i]);
     return parent;
   }
+  function txt(s) { return document.createTextNode(s); }
   function clamp(v, lo, hi, def) {
     var n = Number(v);
     if (v === null || v === undefined || v === '' || !isFinite(n)) return def;
@@ -44,21 +47,39 @@
     return 'object-position:' + c.x + '% ' + c.y + '%;transform:scale(' + c.zoom + ');transform-origin:' + c.x + '% ' + c.y + '%';
   }
 
-  function logoBlock(assets) {
-    var box = el('div', 'lead-logo');
-    if (assets && assets.logo) {
-      var im = el('img'); im.src = assets.logo; im.alt = '';
-      return add(box, im);
-    }
-    var lm = el('span', 'logo-main', 'だんらんの');
-    add(lm, el('em', null, '家'));
-    return add(box, el('span', 'logo-sub', '生きる力を育む介護'), lm);
+  function art(opt, name, cls) {
+    var im = el('img', cls);
+    im.alt = '';
+    im.draggable = false;
+    im.src = (opt.assetBase || '') + name;
+    return im;
   }
 
-  function orgRow(fx) {
-    var no = el('span', 'org-no');
-    add(no, el('small', null, '事業所番号'), el('b', null, fx.officeNo));
-    return add(el('div', 'org'), el('span', 'org-kind', fx.kind), el('span', 'org-name', fx.name), no);
+  // 題名: 2行になるときに言葉の途中で切れないよう、記号のうしろと「 の前を切れ目にし、短い「…」の中は切らない
+  function titleEl(s) {
+    var h = el('h1', 'title'), re = /「[^」]{1,10}」|[♡♥☆★♪！!？?」』]/g, at = 0, m;
+    s = String(s || '');
+    while ((m = re.exec(s))) {
+      if (m.index > at) add(h, txt(s.slice(at, m.index)));
+      if (m[0].length > 1) add(h, el('wbr'), el('span', 'nb', m[0])); else add(h, txt(m[0]));
+      at = m.index + m[0].length;
+      if (at < s.length) add(h, el('wbr'));
+    }
+    if (at < s.length) add(h, txt(s.slice(at)));
+    return h;
+  }
+
+  // ヘッダー: 1段目＝種類（案内・報告）とロゴ、2段目＝題名、3段目＝日付
+  function header(type, data, opt, heading) {
+    var ev = data.event, hd = el('header', 'hd'), top = el('div', 'top');
+    add(top, el('p', 'kind', heading), art(opt, ART[type].head, 'z'), art(opt, 'logo.png', 'logo'));
+    var d = /^\d{4}-(\d{2})-(\d{2})$/.exec(ev.date || ''), w = /[(（](.)[)）]/.exec(ev.dateLabel || '');
+    var when = el('div', 'when');
+    add(when, el('span', 'y', ev.year || ''));
+    if (d) add(when, el('b', 'n', String(+d[1])), txt('月'), el('b', 'n', String(+d[2])), txt('日'));
+    if (w) add(when, el('span', 'w', w[1]));
+    add(hd, top, titleEl(ev.title), when);
+    return { el: hd, when: when };
   }
 
   function photoGrid(data, opt) {
@@ -87,149 +108,120 @@
         im.src = opt.photoUrl(f, i, k);
         add(box, add(pic, im));
       });
-      var cap = add(el('div', 'cap'), el('span', 'fit-line', ph.caption || ''));
-      add(grid, add(el('div', 'cell'), box, cap));
+      add(grid, add(el('div', 'cell'), box, add(el('div', 'cap'), el('span', 'fit-line', ph.caption || ''))));
     });
     return grid;
   }
 
+  function bigNo(label, no) { return add(el('strong'), el('small', null, label), txt(no)); }
+
   function buildAnnai(page, data, opt) {
-    var fx = opt.cfg.fixed, tx = opt.cfg.annai, ev = data.event;
-    add(page, add(el('header', 'hd'), el('h1', 'hd-title', tx.heading)));
-    add(page, orgRow(fx));
-    var lead = el('div', 'lead');
-    add(lead, add(el('div', 'lead-date'), el('span', null, ev.dateLabel), el('small', null, 'は')));
-    add(lead, add(el('div', 'lead-title'), el('span', 'fit-line', ev.title)));
-    add(lead, logoBlock(opt.assets));
-    add(page, lead);
-    add(page, photoGrid(data, opt));
-    var box = el('div', 'fit-box', (data.message && data.message.template) || '');
-    if (data.message && data.message.extra) add(box, el('span', 'extra', data.message.extra));
-    add(page, add(el('div', 'msg'), box));
+    var fx = opt.cfg.fixed, tx = opt.cfg.annai, ev = data.event, ms = data.message || {};
+    var hd = header('annai', data, opt, tx.heading);
+    var fee = add(el('span', 'fee'), el('small', null, '参加費'), txt(ev.fee || ''));
+    add(hd.when, el('span', 'time', String(ev.time || '').replace(/：/g, ':').replace(/～/g, '〜')), fee);
+    add(page, hd.el, photoGrid(data, opt));
 
-    var info = el('table', 'info');
-    var r1 = el('tr'); add(r1, el('th', null, 'イベント実施日時'), el('td', null, ev.dateLabelFull + '　' + (ev.time || '')));
-    var r2 = el('tr'); add(r2, el('th', null, '参加費用'), el('td', 'fee', ev.fee || ''));
-    add(page, add(info, r1, r2));
+    var t = add(el('div', 'txt'), el('p', 'fit-box', String(ms.template || '').replace(/^　/, '')));
+    if (ms.extra) add(t, el('p', 'extra', ms.extra));
+    add(page, add(el('section', 'msg'), art(opt, ART.annai.msg, 'z'), t));
 
-    var apply = el('div', 'apply');
-    add(apply, el('h2', 'apply-title', '参加申込み ご記入欄'));
-    var t = el('table');
-    var cg = el('colgroup');
-    ['c1', 'c2', 'c3', 'c4'].forEach(function (c) { add(cg, el('col', c)); });
-    add(t, cg);
-    var a1 = el('tr'); add(a1, el('th', null, '貴事業所名'), el('td'), el('th', null, 'お電話番号'), el('td'));
-    var a2 = el('tr'); add(a2, el('th', null, 'ご参加者お名前'), el('td'), el('th', null, 'ご参加人数'), el('td', 'unit', '名様'));
-    var a3 = el('tr', 'tall'); var note = el('td', 'note', tx.applyNote); note.colSpan = 3;
-    add(a3, el('th', null, 'ご要望・その他'), note);
-    add(page, add(apply, add(t, a1, a2, a3)));
+    var ah = el('div', 'ah');
+    add(ah, el('h2', null, tx.applyHeading), el('p', null, tx.faxLead), art(opt, 'i_fax.png', 'fax'), bigNo('FAX', fx.fax));
+    var form = el('div', 'form');
+    function f(cls, label, tail, tailTag) { return add(el('div', 'f ' + cls), el('b', null, label), tail ? el(tailTag, null, tail) : null); }
+    add(form, f('f1', '貴事業所名'), f('f2', 'お電話番号'), f('f3', 'ご参加者お名前'), f('f4', 'ご参加人数', '名様', 'i'), f('f5', 'ご要望・その他', tx.applyNote, 'small'));
+    add(page, add(el('section', 'apply'), ah, form));
 
-    var foot = el('footer', 'foot');
-    var who = el('div', 'foot-who'); add(who, el('div', 'foot-name', fx.nameFull), el('div', 'foot-staff', '担当　' + fx.staff));
-    var adr = el('div', 'foot-adr'); add(adr, el('div', null, fx.zip + ' ' + fx.address), el('div', null, 'TEL：' + fx.tel + '　FAX：' + fx.fax));
-    add(page, add(foot, who, adr));
-    var fl = el('div', 'faxline');
-    add(fl, el('span', 'faxline-lead', tx.faxLead), el('span', 'faxline-no', 'FAX ' + fx.fax));
-    add(page, fl);
+    var who = el('div', 'who');
+    add(who, el('b', null, fx.nameFull), el('span', null, fx.zip + ' ' + fx.address + '　担当 ' + fx.staff),
+      el('span', null, 'TEL ' + fx.tel + '　FAX ' + fx.fax + '　事業所番号 ' + fx.officeNo));
+    add(page, add(el('footer', 'foot'), who, add(el('div', 'insta'), art(opt, 'i_neko.png', 'cat'), art(opt, 'qr.png', 'qr'))));
   }
 
   function buildHoukoku(page, data, opt) {
-    var fx = opt.cfg.fixed, tx = opt.cfg.houkoku, ev = data.event;
-    add(page, add(el('header', 'hd'), el('h1', 'hd-title', tx.heading)));
-    add(page, orgRow(fx));
-    var lead = el('div', 'lead');
-    add(lead, add(el('div', 'lead-date'), el('small', null, ev.year || ''), el('span', null, ev.dateLabel)));
-    add(lead, add(el('div', 'lead-title'), el('span', 'fit-line', ev.title), el('small', 'lead-suffix', tx.titleSuffix)));
-    add(lead, logoBlock(opt.assets));
-    add(page, lead);
-    add(page, photoGrid(data, opt));
-    var rep = el('section', 'sec rep');
-    add(rep, el('h2', 'sec-h', tx.reportHeading), add(el('div', 'sec-body'), el('div', 'fit-box', (data.report && data.report.body) || '')));
-    add(page, rep);
-    var intro = el('section', 'sec intro');
-    add(intro, el('h2', 'sec-h', tx.introHeading), add(el('div', 'sec-body'), el('div', 'fit-box', tx.intro)));
-    add(page, intro);
-    var foot = el('footer', 'rfoot');
-    if (opt.assets && opt.assets.qr) { var q = el('img', 'rfoot-qr'); q.src = opt.assets.qr; q.alt = ''; add(foot, q); }
-    var mid = el('div', 'rfoot-mid');
-    add(mid, el('div', 'foot-name', fx.nameFull), el('div', null, fx.zip + ' ' + fx.address), el('div', null, '担当　' + fx.staff));
-    var con = el('div', 'rfoot-con');
-    add(con, el('div', 'rfoot-lead', tx.contactLead), el('div', 'rfoot-tel', 'TEL ' + fx.tel), el('div', 'rfoot-fax', 'FAX ' + fx.fax));
-    add(page, add(foot, mid, con));
+    var fx = opt.cfg.fixed, tx = opt.cfg.houkoku;
+    var hd = header('houkoku', data, opt, tx.heading);
+    add(hd.when, el('span', 'did', tx.titleSuffix));
+    add(page, hd.el, photoGrid(data, opt));
+
+    var t = add(el('div', 'txt'), el('h2', null, tx.reportHeading), el('p', 'fit-box', (data.report && data.report.body) || ''));
+    add(page, add(el('section', 'msg'), art(opt, ART.houkoku.msg, 'z'), t));
+
+    var who = el('div', 'who');
+    add(who, el('b', null, fx.nameFull), el('p', 'intro', String(tx.intro || '').replace(/[　\n]/g, '')),
+      el('span', null, fx.zip + ' ' + fx.address), el('span', null, '事業所番号 ' + fx.officeNo + '　担当 ' + fx.staff));
+    var tel = add(el('div', 'tel'), el('small', null, tx.contactLead), bigNo('TEL', fx.tel), el('span', null, 'FAX ' + fx.fax));
+    var insta = add(el('div', 'insta'), art(opt, 'i_neko.png', 'cat'), art(opt, 'qr.png', 'qr'));
+    add(page, add(el('footer', 'foot'), who, add(el('div', 'con'), tel, insta)));
   }
 
   function FlyerBuild(root, data, opt) {
     root.innerHTML = '';
-    var page = el('div', 'page t-' + data.type + (opt.assets && opt.assets.bg ? ' has-bg' : ''));
-    if (opt.assets && opt.assets.bg) page.style.setProperty('--bg', 'url("' + opt.assets.bg + '")');
+    var page = el('div', 'page t-' + data.type);
+    page.lang = 'ja';
     if (data.type === 'houkoku') buildHoukoku(page, data, opt); else buildAnnai(page, data, opt);
     root.appendChild(page);
     return page;
   }
 
-  // ---- 文字の収め方（デザインレビューの仕様）。箱の大きさは動かさず、文字の大きさを段階で下げる ----
-  var PT = 96 / 72;   // 1pt = 1.333px
+  // ---- 文字の収め方: 文字を少しずつ小さくして収める。文が長い回は、写真の段が低くなって吸収する ----
+  var PT = 96 / 72, MM = 96 / 25.4;   // 1pt・1mm が何 px か
   function px(pt) { return (pt * PT) + 'px'; }
   function wide(e) { return e.scrollWidth > e.clientWidth + 1; }
-  // 箱（余白を除いた中身の高さ）に、子の文が入っているか
-  function fitsBox(child) {
-    var box = child.parentNode, cs = getComputedStyle(box);
-    var avail = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    return child.offsetHeight <= avail + 0.5 && !wide(child);
+  function lines(e) { return Math.round(e.offsetHeight / parseFloat(getComputedStyle(e).lineHeight)); }
+
+  // 題名: まず1行（26pt → 17pt）。入らなければ2行（17pt → 13pt）
+  function fitTitle(e, warns) {
+    var s;
+    e.classList.add('oneline');
+    for (s = 26; s >= 17; s -= 0.5) { e.style.fontSize = px(s); if (!wide(e)) return; }
+    e.classList.remove('oneline');
+    for (s = 17; s >= 13; s -= 0.5) { e.style.fontSize = px(s); if (lines(e) <= 2 && !wide(e)) return; }
+    warns.push('題名が長くて入りきりません: ' + e.textContent.slice(0, 20) + '…');
   }
-  // 文の箱: [文字pt, 行間] を順に試す
-  function stepBox(e, steps, warns, name) {
-    if (!e) return;
-    for (var n = 0; n < steps.length; n++) {
-      e.style.fontSize = px(steps[n][0]); e.style.lineHeight = String(steps[n][1]);
-      if (fitsBox(e)) return;
+  // 写真のコメント: いちばん長いものに合わせて、4枠とも同じ大きさにする（10.5pt → 7.5pt）
+  function fitCaps(caps, warns) {
+    for (var s = 10.5; s >= 7.5; s -= 0.5) {
+      caps.forEach(function (c) { c.style.fontSize = px(s); });
+      if (!caps.some(wide)) return;
     }
-    warns.push(name + 'が長くて入りきりません: ' + e.textContent.trim().slice(0, 20) + '…');
+    caps.filter(wide).forEach(function (c) { warns.push('写真のコメントが長くて入りきりません: ' + c.textContent.slice(0, 20) + '…'); });
   }
-  // タイトル: 1行のまま oneMin pt まで下げ、だめなら2行で twoStart から twoMin まで下げる
-  function fitTitle(e, start, oneMin, twoStart, twoMin, warns) {
-    if (!e) return;
-    var box = e.parentNode, avail;
-    e.classList.remove('two');
-    for (var s = start; s >= oneMin; s -= 0.5) { e.style.fontSize = px(s); if (!wide(e)) return; }
-    e.classList.add('two');
-    avail = box.clientHeight - parseFloat(getComputedStyle(box).paddingTop) - parseFloat(getComputedStyle(box).paddingBottom);
-    var sfx = box.querySelector('.lead-suffix');
-    if (sfx) avail -= sfx.offsetHeight;
-    for (var t = twoStart; t >= twoMin; t -= 0.5) { e.style.fontSize = px(t); if (e.offsetHeight <= avail + 0.5 && !wide(e)) return; }
-    warns.push('タイトルが長くて入りきりません: ' + e.textContent.slice(0, 20) + '…');
+  // 文: 書いた行のまま収まる大きさを探す（10.5pt → 9.5pt）。収まらなければ 10pt で自然に折り返す
+  function fitText(e, page, warns) {
+    var src = e.textContent.trim().split('\n').length, ph = page.querySelector('.ph'), s, ok = false, start = 10.5;
+    // 報告の文が短い回（改行が1つまで）は、3行に収まる範囲で大きめ（12.5pt まで）にする
+    if (src <= 2 && page.classList.contains('t-houkoku')) { start = 12.5; src = 3; }
+    for (s = start; s >= 9.5; s -= 0.25) { e.style.fontSize = px(s); if (lines(e) <= src) { ok = true; break; } }
+    if (!ok) e.style.fontSize = px(10);
+    // 文が多くて写真が低くなりすぎるとき（高さ 52mm 未満）は、文をさらに小さくする
+    var ex = page.querySelector('.extra');
+    for (s = 9.5; s >= 8 && ph.offsetHeight < 52 * MM; s -= 0.5) { e.style.fontSize = px(s); if (ex) ex.style.fontSize = px(s); }
+    if (ph.offsetHeight < 42 * MM) warns.push('文が長くて、写真が小さくなっています');
+  }
+
+  // 時間と参加費（案内）: 1行に入らなければ小さくする
+  function fitWhen(w, warns) {
+    var t = w.querySelector('.time'), f = w.querySelector('.fee'), s;
+    for (s = 15; t && f && s >= 9.5 && wide(w); s -= 0.5) { t.style.fontSize = px(s); f.style.fontSize = px(s); }
+    if (wide(w)) warns.push('時間か参加費が長くて入りきりません');
+  }
+  // 文が短くて写真の下が 10mm より空くときは、その分だけ写真を高くする（枠 91×76mm まで）
+  function fillGap(page) {
+    var p = page.querySelector('.photos'), gap = page.querySelector('.msg').offsetTop - (p.offsetTop + p.offsetHeight);
+    if (gap > 10 * MM) p.style.maxHeight = Math.min(166.4 * MM, p.offsetHeight + gap - 6 * MM) + 'px';
   }
 
   function FlyerFit(root) {
     var warns = [], page = root.querySelector('.page');
     if (!page) return warns;
-    var houkoku = page.classList.contains('t-houkoku');
-
-    // タイトル
-    var title = page.querySelector('.lead-title .fit-line');
-    if (houkoku) fitTitle(title, 18, 14, 13, 11, warns);
-    else fitTitle(title, 20, 15, 14.5, 11.5, warns);
-
-    // 写真のコメント: 1つでも 11pt の1行に入らなければ、4枠とも 8.5pt の2行にそろえる
-    var grid = page.querySelector('.photos'), caps = Array.prototype.slice.call(page.querySelectorAll('.cap .fit-line'));
-    grid.classList.remove('cap2');
-    caps.forEach(function (c) { c.style.fontSize = ''; });
-    if (caps.some(wide)) {
-      grid.classList.add('cap2');
-      caps.forEach(function (c) {
-        for (var s = 8.5; s >= 7; s -= 0.5) { c.style.fontSize = px(s); if (fitsBox(c)) return; }
-        warns.push('写真のコメントが長くて入りきりません: ' + c.textContent.slice(0, 20) + '…');
-      });
-    }
-
-    // 文の箱
-    if (houkoku) {
-      stepBox(page.querySelector('.rep .fit-box'), [[10.5, 1.6], [10, 1.55], [9.5, 1.48], [9, 1.42], [8.5, 1.38]], warns, 'ご様子報告');
-      stepBox(page.querySelector('.intro .fit-box'), [[9, 1.5], [8.5, 1.45], [8, 1.4]], warns, '事業所紹介');
-    } else {
-      stepBox(page.querySelector('.msg .fit-box'), [[10.5, 1.6], [10, 1.5], [9, 1.45], [8.5, 1.4], [8, 1.35]], warns, 'メッセージ');
-    }
-
+    page.querySelector('.photos').style.maxHeight = '';
+    fitTitle(page.querySelector('.title'), warns);
+    fitWhen(page.querySelector('.when'), warns);
+    fitCaps(Array.prototype.slice.call(page.querySelectorAll('.cap .fit-line')), warns);
+    fitText(page.querySelector('.fit-box'), page, warns);
+    fillGap(page);
     if (page.scrollHeight > page.clientHeight + 1 || page.scrollWidth > page.clientWidth + 1) warns.push('ページからはみ出しています');
     return warns;
   }
@@ -240,8 +232,7 @@
     Array.prototype.forEach.call(root.querySelectorAll('.pic'), function (pic) {
       var im = pic.querySelector('img');
       if (!im || !im.naturalWidth) return;
-      var wmm = pic.offsetWidth / (96 / 25.4), hmm = pic.offsetHeight / (96 / 25.4);
-      var cover = Math.max(wmm / im.naturalWidth, hmm / im.naturalHeight);   // 写真1ピクセルが何 mm になるか
+      var cover = Math.max(pic.offsetWidth / MM / im.naturalWidth, pic.offsetHeight / MM / im.naturalHeight);   // 写真1ピクセルが何 mm になるか
       var dpi = 25.4 / cover;
       if (dpi < 96) warns.push('写真' + (+pic.getAttribute('data-slot') + 1) + 'が小さいので、印刷すると粗く出ます（約' + Math.round(dpi) + 'dpi）');
     });
