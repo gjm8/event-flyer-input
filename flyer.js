@@ -193,10 +193,13 @@
     var src = e.textContent.trim().split('\n').length, ph = page.querySelector('.ph'), s, ok = false, start = 10.5;
     // 報告の文が短い回（改行が1つまで）は、3行に収まる範囲で大きめ（12.5pt まで）にする
     if (src <= 2 && page.classList.contains('t-houkoku')) { start = 12.5; src = 3; }
+    e.style.paddingRight = '2mm';   // PDF にするとき文字の幅がわずかに変わっても折れないよう、2mm の余裕を見て測る
     for (s = start; s >= 9.5; s -= 0.25) { e.style.fontSize = px(s); if (lines(e) <= src) { ok = true; break; } }
+    e.style.paddingRight = '';
     if (!ok) e.style.fontSize = px(10);
     // 文が多くて写真が低くなりすぎるとき（高さ 52mm 未満）は、文をさらに小さくする
     var ex = page.querySelector('.extra');
+    if (ex) ex.style.fontSize = e.style.fontSize;
     for (s = 9.5; s >= 8 && ph.offsetHeight < 52 * MM; s -= 0.5) { e.style.fontSize = px(s); if (ex) ex.style.fontSize = px(s); }
     if (ph.offsetHeight < 42 * MM) warns.push('文が長くて、写真が小さくなっています');
   }
