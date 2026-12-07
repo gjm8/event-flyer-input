@@ -35,6 +35,7 @@
   .type-switch small { display: block; font-size: 12px; font-weight: 400; }
   section.card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; border: 1px solid var(--line); }
   label.f { display: block; font-weight: 700; margin: 0 0 6px; }
+  .f-title { font-weight: 700; }
   label.f .req { color: var(--main); font-size: 13px; margin-left: 4px; }
   input[type=text], input[type=date], textarea {
     width: 100%; font-size: 16px; padding: 10px 12px; min-height: 46px;
@@ -69,6 +70,17 @@
   .slot input[type=file] { display: none; }
   .pick .dd { display: none; font-weight: 400; font-size: 13px; }
   @media (hover: hover) and (pointer: fine) { .pick .dd { display: block; } .pick span { text-align: center; } }
+  /* 報告: 案内から選ぶ */
+  .annai-list { display: grid; gap: 8px; margin-top: 8px; }
+  .annai-list button {
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 8px; width: 100%; min-height: 56px; padding: 8px 12px; text-align: left;
+    font-family: inherit; font-size: 16px; line-height: 1.35; color: var(--ink); background: #fff; border: 1.5px solid var(--line); border-radius: 10px; cursor: pointer;
+  }
+  .annai-list .d { font-size: 13px; color: var(--sub); }
+  .annai-list .t { grid-column: 1; font-weight: 700; overflow-wrap: anywhere; }
+  .annai-list .r { grid-column: 2; grid-row: 1 / 3; font-size: 12px; color: var(--sub); white-space: nowrap; }
+  .annai-list button[aria-pressed="true"] { border-color: var(--main); background: var(--main-soft); }
+  .annai-more { margin-top: 8px; min-height: 44px; padding: 0 4px; border: none; background: none; color: var(--main); font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
   .preview {
     white-space: pre-wrap; font-size: 14px; background: #faf8f6; border: 1px dashed var(--line);
     border-radius: 10px; padding: 10px; color: var(--sub);
@@ -118,6 +130,13 @@
     <button type="button" data-type="annai" aria-pressed="true">案内<small>開催前・FAX 用</small></button>
     <button type="button" data-type="houkoku" aria-pressed="false">報告<small>開催後・ご様子</small></button>
   </div>
+
+  <section class="card only-houkoku" hidden>
+    <div class="f-title" id="annai-title">案内から選ぶ</div>
+    <div class="hint" id="annai-hint">押すと、開催日とイベント名が入ります</div>
+    <div class="annai-list" id="annai-list" role="group" aria-labelledby="annai-title"></div>
+    <button type="button" class="annai-more" id="annai-more" hidden></button>
+  </section>
 
   <section class="card">
     <div class="field">
@@ -221,6 +240,7 @@
     houkoku: ['例）皆さま天然石選びに夢中です', '例）見せ合いっこ中(^-^)☆', '例）仕上がりはいかがでしたか？', '例）素敵なオルゴナイトが完成！']
   };
   var state = { type: 'annai', slots: [[], [], [], []], crops: [[null, null], [null, null], [null, null], [null, null]], submissionId: newId(), sending: false };
+  var annai = { items: null, loading: false, error: false, all: false };   // 報告の「案内から選ぶ」
   var $ = function (id) { return document.getElementById(id); };
 
   function newId() {
@@ -358,7 +378,51 @@
     document.querySelector('.lbl-title').textContent = t === 'annai' ? 'タイトル' : 'イベント名';
     $('title').placeholder = t === 'annai' ? '例）来年はひつじ年♡干支飾り作りイベント' : '例）しあわせを呼ぶ「オルゴナイト作り」';
     for (var i = 0; i < 4; i++) $('cap' + i).placeholder = CAP_PH[t][i];
+    if (t === 'houkoku') loadAnnai();
   }
+
+  // ---------- 報告: 案内から選ぶ（送ってある案内の開催日とタイトルを使い回す）----------
+  var ANNAI_FIRST = 3;   // 最初に見せる件数。残りは「ほかの案内も見る」で出す
+  function loadAnnai() {
+    if (annai.loading) return;
+    if (!annai.items) { try { annai.items = JSON.parse(localStorage.getItem(KEY + '_annai') || 'null'); } catch (e) {} }
+    annai.loading = true; annai.error = false;
+    drawAnnai();
+    callServer('listAnnai', { action: 'listAnnai' }, function (r) {
+      annai.loading = false;
+      if (!r || !r.ok || !Array.isArray(r.items)) { annai.error = true; drawAnnai(); return; }
+      annai.items = r.items;
+      try { localStorage.setItem(KEY + '_annai', JSON.stringify(r.items)); } catch (e) {}
+      drawAnnai();
+    }, function () { annai.loading = false; annai.error = true; drawAnnai(); });
+  }
+  function drawAnnai() {
+    var list = $('annai-list'), more = $('annai-more'), items = annai.items || [];
+    $('annai-hint').textContent = items.length ? '押すと、開催日とイベント名が入ります'
+      : annai.loading ? '案内の一覧を読み込んでいます…'
+      : annai.error ? '一覧を読み込めませんでした。下の開催日とイベント名に、直接入れてください。'
+      : '送ってある案内はまだありません。下の開催日とイベント名に、直接入れてください。';
+    list.textContent = '';
+    items.slice(0, annai.all ? items.length : ANNAI_FIRST).forEach(function (x) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      [['d', dateLabel(x.date)], ['t', x.title], ['r', x.reported ? '報告済み' : '']].forEach(function (c) {
+        if (!c[1]) return;
+        var s = document.createElement('span'); s.className = c[0]; s.textContent = c[1]; b.appendChild(s);
+      });
+      b.setAttribute('aria-pressed', String($('date').value === x.date && $('title').value.trim() === x.title));
+      b.addEventListener('click', function () {
+        $('date').value = x.date; $('title').value = x.title;
+        clearErr($('date')); clearErr($('title'));
+        updatePreview(); saveDraft(); drawAnnai();
+      });
+      list.appendChild(b);
+    });
+    more.hidden = annai.all || items.length <= ANNAI_FIRST;
+    more.textContent = 'ほかの案内も見る（あと' + (items.length - ANNAI_FIRST) + '件）';
+  }
+  $('annai-more').addEventListener('click', function () { annai.all = true; drawAnnai(); });
+  ['date', 'title'].forEach(function (id) { $(id).addEventListener('input', function () { if (state.type === 'houkoku') drawAnnai(); }); });
 
   // ---------- 定型文プレビュー ----------
   function dateLabel(v) {
@@ -479,9 +543,10 @@
   // Google の上（GAS の画面）で開いたときは google.script.run で、
   // 外（GitHub Pages）に置いたときは GAS の受け口（doPost）へ直接送る。
   // 直接送るときは Google のログイン情報を付けないので、アカウントが複数入ったブラウザでも通る。
-  function sendPayload(payload, ok, ng) {
+  function sendPayload(payload, ok, ng) { callServer('submit', payload, ok, ng); }
+  function callServer(fn, payload, ok, ng) {
     if (window.google && google.script && google.script.run) {
-      google.script.run.withSuccessHandler(ok).withFailureHandler(ng).submit(payload);
+      google.script.run.withSuccessHandler(ok).withFailureHandler(ng)[fn](payload);
       return;
     }
     fetch(ENDPOINT, {
@@ -756,6 +821,7 @@
     ['title', 'messageExtra', 'reportBody', 'date'].forEach(function (id) { $(id).value = ''; });
     for (var i = 0; i < 4; i++) { $('cap' + i).value = ''; drawSlot(i); }
     updatePreview(); saveDraft();
+    if (state.type === 'houkoku') loadAnnai();
     $('done-view').hidden = true; $('form-view').hidden = false; $('submit-bar').hidden = false;
     window.scrollTo(0, 0);
   });
