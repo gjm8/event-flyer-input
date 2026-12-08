@@ -120,12 +120,40 @@
   .edit-bar #make-pdf { display: block; width: 100%; min-height: 54px; font-size: 18px; font-weight: 700; border: none; border-radius: 12px; background: var(--main); color: #fff; }
   .edit-bar #make-pdf:disabled { opacity: .55; }
   .done a.dl { display: inline-block; margin-top: 16px; font-size: 16px; color: var(--main); }
+  .drafts-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .drafts-top button { min-height: 44px; padding: 0 14px; font-size: 15px; font-weight: 700; border-radius: 10px; border: 2px solid var(--main); background: #fff; color: var(--main); white-space: nowrap; }
+  .draft { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .draft:first-child { margin-top: 10px; }
+  .draft .info { flex: 1; min-width: 0; }
+  .draft .ttl { display: block; font-weight: 700; overflow-wrap: anywhere; line-height: 1.4; }
+  .draft .sub { display: block; font-size: 13px; color: var(--sub); }
+  .draft .tag { display: inline-block; margin-right: 6px; padding: 0 7px; border-radius: 6px; font-size: 12px; font-weight: 700; color: #fff; background: #b8312f; }
+  .draft .tag.houkoku { background: #2f7a4b; }
+  .draft .st { font-size: 13px; font-weight: 700; color: #8a5a00; }
+  .draft .st.sent { color: var(--ok); }
+  .draft button { min-height: 44px; padding: 0 12px; font-size: 15px; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); white-space: nowrap; }
+  .draft .now { font-size: 13px; font-weight: 700; color: var(--main); white-space: nowrap; }
+  .drafts-more { width: 100%; min-height: 44px; border: none; border-top: 1px solid var(--line); background: none; color: var(--main); font-size: 15px; }
+  .resend { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; border: 1.5px solid #e2b04a; background: #fff8e6; font-size: 15px; }
+  /* 押せる所は指の形に（PC）。押せないときは矢印、写真をつかんでいる間は握った手 */
+  button, .pick, a[href], input[type=range], input[type=date]::-webkit-calendar-picker-indicator { cursor: pointer; }
+  button:disabled, input[type=range]:disabled { cursor: default; }
+  .sheet .pic:active { cursor: grabbing; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body class="annai">
 <main class="wrap" id="form-view">
   <h1>イベントチラシ 入力</h1>
+
+  <section class="card" id="drafts" hidden>
+    <div class="drafts-top"><span class="f-title">下書き・送ったもの</span><button type="button" id="draft-new">＋ 新しく作る</button></div>
+    <div id="draft-list"></div>
+    <button type="button" class="drafts-more" id="draft-more" hidden></button>
+    <div class="hint">写真も一緒に、この端末の中だけに自動で残ります</div>
+  </section>
+  <div class="msg-err" id="draft-err" role="alert" hidden></div>
+  <div class="resend" id="resend-note" hidden>送信済みのチラシを直しています。送ると、前のチラシと入れ替わります。<br>別のイベントを作るときは、上の「新しく作る」を押してください。</div>
 
   <div class="type-switch" role="group" aria-label="種類">
     <button type="button" data-type="annai" aria-pressed="true">案内<small>開催前・FAX 用</small></button>
@@ -196,7 +224,8 @@
   <div class="big">送信しました ✓</div>
   <p id="done-name"></p>
   <a class="dl" id="dl" hidden download>この端末にも PDF を保存する</a><br>
-  <button type="button" id="again">続けて別のイベントを入力</button>
+  <button type="button" id="again">続けて別のイベントを入力</button><br>
+  <button type="button" id="fix">このチラシを直す</button>
 </div>
 
 <div class="submit-bar" id="submit-bar">
@@ -240,7 +269,11 @@
     annai: ['例）可愛いひつじをお作り下さいね♡', '例）イメージです', '例）毛糸で作ります', '例）飾って下さいね☆彡'],
     houkoku: ['例）皆さま天然石選びに夢中です', '例）見せ合いっこ中(^-^)☆', '例）仕上がりはいかがでしたか？', '例）素敵なオルゴナイトが完成！']
   };
-  var state = { type: 'annai', slots: [[], [], [], []], crops: [[null, null], [null, null], [null, null], [null, null]], submissionId: newId(), sending: false };
+  function noCrops() { return [[null, null], [null, null], [null, null], [null, null]]; }
+  // draftId: チラシ1枚の番号（送り直しても同じ）／submissionId: 送信1回の番号（中身を直すたびに新しくする）
+  // sentAt: 送った日時（まだなら 0）／dirty: 送ったあとに直したか／rev: 直した回数
+  var state = { type: 'annai', slots: [[], [], [], []], crops: noCrops(), submissionId: newId(), sending: false,
+                draftId: newId(), createdAt: Date.now(), updatedAt: 0, sentAt: 0, dirty: false, rev: 0, stored: false };
   var annai = { items: null, loading: false, error: false, all: false };   // 報告の「案内から選ぶ」
   var $ = function (id) { return document.getElementById(id); };
 
@@ -276,7 +309,7 @@
     el.addEventListener('dragover', function (e) { e.preventDefault(); e.stopPropagation(); pick.classList.add('dragover'); });
     el.addEventListener('dragleave', function () { pick.classList.remove('dragover'); });
     el.addEventListener('drop', function (e) { e.preventDefault(); e.stopPropagation(); pick.classList.remove('dragover'); takeFiles(i, e.dataTransfer.files, false); });
-    el.querySelector('.cap').addEventListener('input', saveDraft);
+    el.querySelector('.cap').addEventListener('input', function () { saveDraft(); });
     return el;
   }
 
@@ -298,12 +331,16 @@
     files = files.slice(0, 2 - base.length);
     var pick = photosEl.children[i].querySelector('.pick');
     pick.innerHTML = '<span>読み込み中…</span>';
+    var forDraft = state.draftId;
     Promise.all(files.map(shrink)).then(function (urls) {
+      if (state.draftId !== forDraft) return;
       state.slots[i] = base.concat(urls);
       state.crops[i] = add ? [state.crops[i][0], null] : [null, null];
       drawSlot(i);
       clearErr(pick);
+      saveDraft(true);
     }).catch(function (e) {
+      if (state.draftId !== forDraft) return;
       drawSlot(i);
       showErr('写真を読み込めませんでした（' + (e && e.message || e) + '）。別の写真を選んでください。');
     });
@@ -314,6 +351,7 @@
     state.slots[i] = state.slots[i].filter(function (_, n) { return n !== k; });
     state.crops[i] = state.crops[i].filter(function (_, n) { return n !== k; }).concat([null]);
     drawSlot(i);
+    saveDraft(true);
   }
 
   function drawSlot(i) {
@@ -366,7 +404,15 @@
 
   // ---------- 種類の切り替え ----------
   Array.prototype.forEach.call(document.querySelectorAll('.type-switch button'), function (b) {
-    b.addEventListener('click', function () { setType(b.getAttribute('data-type')); saveDraft(); });
+    b.addEventListener('click', function () {
+      var ty = b.getAttribute('data-type');
+      if (ty === state.type || busy()) return;
+      // 送った案内を報告に切り替えたときなどは、別のチラシにする（送ったほうは、そのまま残る）
+      if (state.sentAt) {
+        state.draftId = newId(); state.createdAt = Date.now(); state.sentAt = 0; state.dirty = false; state.stored = false;
+        setType(ty); saveDraft(true);
+      } else { setType(ty); saveDraft(); }
+    });
   });
   function setType(t) {
     state.type = t;
@@ -436,24 +482,193 @@
   $('date').addEventListener('input', updatePreview);
   $('date').addEventListener('change', updatePreview);
 
-  // ---------- 下書き（文字だけ）----------
-  function saveDraft() {
-    var d = { type: state.type, caps: [] };
-    TEXT_IDS.forEach(function (id) { d[id] = $(id).value; });
-    for (var i = 0; i < 4; i++) d.caps.push($('cap' + i).value);
-    try { localStorage.setItem(KEY, JSON.stringify(d)); localStorage.setItem(KEY + '_author', $('author').value); } catch (e) {}
+  // ---------- 下書き・送ったもの（写真ごと、この端末の中に残す）----------
+  // 文字と写真の位置は drafts、写真は photos に分ける（文字を打つたびに写真まで書き直さない）
+  var dbP = null, drafts = [], draftsAll = false, DRAFT_FIRST = 3;
+  function openDb() {
+    if (!dbP) {
+      dbP = new Promise(function (res, rej) {
+        if (!window.indexedDB) { rej(new Error('この端末では下書きを残せません')); return; }
+        var rq = indexedDB.open('eventFlyer', 1);
+        rq.onupgradeneeded = function () {
+          rq.result.createObjectStore('drafts', { keyPath: 'id' });
+          rq.result.createObjectStore('photos', { keyPath: 'id' });
+        };
+        rq.onsuccess = function () {
+          rq.result.onclose = function () { dbP = null; };
+          rq.result.onversionchange = function () { rq.result.close(); dbP = null; };
+          res(rq.result);
+        };
+        rq.onerror = function () { rej(rq.error); };
+      });
+      dbP.catch(function () { dbP = null; });
+    }
+    return dbP;
   }
+  // fn(drafts, photos) を1つのまとまりとして動かす。iPhone は裏に回すと接続が切れることがあるので、1回だけつなぎ直す
+  function dbRun(mode, fn, again) {
+    return openDb().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction(['drafts', 'photos'], mode), rq = fn(tx.objectStore('drafts'), tx.objectStore('photos'));
+        tx.oncomplete = function () { res(rq && rq.result); };
+        tx.onabort = tx.onerror = function () { rej(tx.error || new Error('書き込めませんでした')); };
+      });
+    }).catch(function (e) {
+      if (again || (e && e.name === 'QuotaExceededError')) throw e;
+      dbP = null;
+      return dbRun(mode, fn, true);
+    });
+  }
+  function draftErr(s) { var e = $('draft-err'); e.textContent = s; e.hidden = !s; }
+  function setCurrent(id) { try { if (id) localStorage.setItem(KEY + '_cur', id); else localStorage.removeItem(KEY + '_cur'); } catch (e) {} }
+  function busy() {
+    if (state.sending) draftErr('送っている途中です。終わるまでお待ちください。');
+    return state.sending;
+  }
+
+  function record() {
+    var d = { id: state.draftId, type: state.type, text: {}, caps: [], crops: JSON.parse(JSON.stringify(state.crops)), photoCount: 0,
+              createdAt: state.createdAt, updatedAt: state.updatedAt, sentAt: state.sentAt, dirty: state.dirty };
+    TEXT_IDS.forEach(function (id) { d.text[id] = $(id).value; });
+    for (var i = 0; i < 4; i++) { d.caps.push($('cap' + i).value); d.photoCount += state.slots[i].length; }
+    return d;
+  }
+  function isBlank(d) {
+    return !d.photoCount && !['date', 'title', 'messageExtra', 'reportBody'].some(function (k) { return (d.text[k] || '').trim(); }) &&
+           !d.caps.some(function (c) { return (c || '').trim(); });
+  }
+  // 中身を直したら呼ぶ。withPhotos は写真を入れ替えたとき
+  function saveDraft(withPhotos) {
+    state.rev++;
+    state.submissionId = newId();
+    state.updatedAt = Date.now();
+    if (state.sentAt) state.dirty = true;
+    try { localStorage.setItem(KEY + '_author', $('author').value); } catch (e) {}
+    return store(withPhotos);
+  }
+  function store(withPhotos) {
+    var d = record();
+    if (!state.stored && isBlank(d)) return Promise.resolve();   // 何も入れていないものは残さない
+    var photos = withPhotos || !state.stored ? { id: d.id, slots: state.slots.map(function (s) { return s.slice(); }) } : null;
+    state.stored = true;
+    setCurrent(d.sentAt && !d.dirty ? '' : d.id);
+    drafts = drafts.filter(function (x) { return x.id !== d.id; }).concat([d]);
+    drawDrafts();
+    return dbRun('readwrite', function (ds, ps) { if (photos) ps.put(photos); ds.put(d); }).then(function () { draftErr(''); }, function (e) {
+      if (photos && state.draftId === d.id) state.stored = false;   // 次の保存で、写真ごと書き直す
+      draftErr(e && e.name === 'QuotaExceededError'
+        ? '端末の空きが足りず、下書きを残せませんでした。要らない下書きを「消す」で消してください。'
+        : '下書きをこの端末に残せませんでした。このまま送ることはできます。');
+    });
+  }
+
+  function when(ms) {
+    var d = new Date(ms), p = function (n) { return ('0' + n).slice(-2); };
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + p(d.getMinutes());
+  }
+  function draftName(d) { return (d.text.date ? dateLabel(d.text.date) + ' ' : '') + ((d.text.title || '').trim() || '（タイトルなし）'); }
+  function drawDrafts() {
+    var list = $('draft-list'), more = $('draft-more');
+    function span(cls, s) { var e = document.createElement('span'); e.className = cls; e.textContent = s; return e; }
+    function btn(s, label, fn) {
+      var e = document.createElement('button'); e.type = 'button'; e.textContent = s; e.setAttribute('aria-label', label); e.addEventListener('click', fn); return e;
+    }
+    drafts.sort(function (a, b) { return b.updatedAt - a.updatedAt; });
+    list.textContent = '';
+    drafts.slice(0, draftsAll ? drafts.length : DRAFT_FIRST).forEach(function (d) {
+      var row = document.createElement('div'), info = span('info', ''), sub = span('sub', ''), name = draftName(d);
+      row.className = 'draft';
+      sub.appendChild(span('tag ' + d.type, d.type === 'annai' ? '案内' : '報告'));
+      sub.appendChild(span('st' + (d.sentAt && !d.dirty ? ' sent' : ''), d.sentAt ? (d.dirty ? '送信済み・直しかけ' : '送信済み') : '書きかけ'));
+      sub.appendChild(document.createTextNode('　' + when(d.updatedAt)));
+      info.appendChild(span('ttl', name)); info.appendChild(sub);
+      row.appendChild(info);
+      row.appendChild(d.id === state.draftId ? span('now', '表示中') : btn('開く', name + ' を開く', function () { openDraft(d.id); }));
+      row.appendChild(btn('消す', name + ' を消す', function () { deleteDraft(d); }));
+      list.appendChild(row);
+    });
+    more.hidden = draftsAll || drafts.length <= DRAFT_FIRST;
+    more.textContent = 'ほかも見る（あと' + (drafts.length - DRAFT_FIRST) + '件）';
+    $('drafts').hidden = !drafts.length;
+    $('resend-note').hidden = !state.sentAt;
+  }
+  $('draft-more').addEventListener('click', function () { draftsAll = true; drawDrafts(); });
+
+  // 画面の中身を入れ替える
+  function show(d, slots) {
+    state.draftId = d.id; state.createdAt = d.createdAt; state.updatedAt = d.updatedAt; state.sentAt = d.sentAt || 0; state.dirty = !!d.dirty;
+    state.stored = !!d.stored; state.rev++; state.submissionId = newId();
+    state.slots = [0, 1, 2, 3].map(function (i) { return ((slots || [])[i] || []).slice(); });
+    state.crops = d.crops ? JSON.parse(JSON.stringify(d.crops)) : noCrops();
+    TEXT_IDS.forEach(function (id) { if (d.text[id] != null) $(id).value = d.text[id]; });
+    for (var i = 0; i < 4; i++) { $('cap' + i).value = d.caps[i] || ''; drawSlot(i); }
+    Array.prototype.forEach.call(document.querySelectorAll('.err-field'), clearErr);
+    showErr(''); draftErr('');
+    setType(d.type);
+    updatePreview();
+    drawDrafts();
+  }
+  function newDraft() {
+    var text = {};
+    ['date', 'title', 'messageExtra', 'reportBody'].forEach(function (id) { text[id] = ''; });
+    text.time = $('time').defaultValue; text.fee = $('fee').defaultValue;   // 入力した人は、そのまま残す
+    setCurrent('');
+    show({ id: newId(), type: state.type, text: text, caps: [], createdAt: Date.now(), updatedAt: 0 }, null);
+  }
+  function openDraft(id) {
+    if (busy()) return Promise.resolve();
+    var d = drafts.filter(function (x) { return x.id === id; })[0], from = state.rev;
+    if (!d) return Promise.resolve();
+    return dbRun('readonly', function (ds, ps) { return ps.get(id); }).then(function (p) {
+      if (state.rev !== from || state.sending) return;   // 読んでいる間に別の操作をした
+      d.stored = true;
+      show(d, p && p.slots);
+      setCurrent(d.sentAt && !d.dirty ? '' : id);
+      window.scrollTo(0, 0);
+    }, function () { draftErr('下書きを開けませんでした。ページを開き直してください。'); });
+  }
+  function deleteDraft(d) {
+    if (busy()) return;
+    if (!window.confirm('「' + draftName(d) + '」を、この端末から消しますか？' + (d.sentAt ? '\n送ったチラシは、ドライブに残ります。' : '\n消すと、元に戻せません。'))) return;
+    dbRun('readwrite', function (ds, ps) { ds.delete(d.id); ps.delete(d.id); }).then(function () {
+      drafts = drafts.filter(function (x) { return x.id !== d.id; });
+      if (d.id === state.draftId) newDraft(); else drawDrafts();
+    }, function () { draftErr('消せませんでした。ページを開き直してください。'); });
+  }
+  $('draft-new').addEventListener('click', function () { if (!busy()) { newDraft(); window.scrollTo(0, 0); } });
+
+  // 送れたとき。送っている間に直していたら「直しかけ」にする
+  function markSent(rev) {
+    state.sentAt = state.updatedAt = Date.now();
+    state.dirty = state.rev !== rev;
+    state.submissionId = newId();
+    store(false);
+  }
+
   function loadDraft() {
-    var d = null;
-    try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
-    if (d) {
-      TEXT_IDS.forEach(function (id) { if (d[id] != null && d[id] !== '') $(id).value = d[id]; });
-      (d.caps || []).forEach(function (c, i) { $('cap' + i).value = c || ''; });
-      setType(d.type === 'houkoku' ? 'houkoku' : 'annai');
-    } else setType('annai');
-    try { if (!$('author').value) $('author').value = localStorage.getItem(KEY + '_author') || ''; } catch (e) {}
+    var old = null, cur = '', from = state.rev;
+    try { $('author').value = localStorage.getItem(KEY + '_author') || ''; cur = localStorage.getItem(KEY + '_cur') || ''; } catch (e) {}
+    setType('annai');
+    dbRun('readonly', function (ds) { return ds.getAll(); }).then(function (all) {
+      // 読んでいる間に打ち始めていたら、その分（drafts にもう入っている）を残す
+      var have = {}; drafts.forEach(function (x) { have[x.id] = 1; });
+      drafts = drafts.concat((all || []).filter(function (x) { return !have[x.id]; }));
+      drawDrafts();
+      if (state.rev !== from) return;
+      // 前の作り（文字だけ・1件）の下書きを引き継ぐ
+      try { old = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+      if (old) {
+        var text = {};
+        TEXT_IDS.forEach(function (id) { text[id] = old[id] != null && old[id] !== '' ? old[id] : $(id).value; });
+        show({ id: newId(), type: old.type === 'houkoku' ? 'houkoku' : 'annai', text: text, caps: old.caps || [], createdAt: Date.now(), updatedAt: Date.now() }, null);
+        return store(true).then(function () { if ($('draft-err').hidden) try { localStorage.removeItem(KEY); } catch (e) {} });
+      }
+      if (cur) return openDraft(cur);   // 書きかけの続きから
+    }, function () { draftErr('この端末では下書きを残せません。送るまで、この画面を閉じないでください。'); });
+    // 端末の空きが減っても、勝手に消されにくくする
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
   }
-  TEXT_IDS.forEach(function (id) { $(id).addEventListener('input', saveDraft); });
+  TEXT_IDS.forEach(function (id) { $(id).addEventListener('input', function () { saveDraft(); }); });
   // 入れたら赤枠を消す
   document.addEventListener('input', function (e) { if (e.target.value && e.target.value.trim()) clearErr(e.target); });
 
@@ -500,7 +715,7 @@
     }
     showErr('');
     if (!capsOk()) return;
-    var payload = makePayload(false);
+    var payload = makePayload(), rev = state.rev;
     state.sending = true;
     var btn = $('send');
     btn.disabled = true; btn.textContent = 'チラシを PDF にしています…';
@@ -515,8 +730,9 @@
     function sentOk(r) {
       state.sending = false; btn.disabled = false; btn.textContent = '送るだけ';
       if (!r || !r.ok) { showErr((r && r.error) || '送信できませんでした。もう一度「送るだけ」を押してください。'); return; }
-      try { localStorage.removeItem(KEY); } catch (e) {}
-      $('done-name').textContent = r.pdfName ? (r.pdfName + ' を保存しました') : (r.folderName || '');
+      markSent(rev);
+      $('done-name').textContent = (r.pdfName ? (r.pdfName + ' を保存しました') : (r.folderName || '')) + (r.replaced ? '（前のチラシと入れ替えました）' : '');
+      $('dl').hidden = true;
       $('form-view').hidden = true; $('submit-bar').hidden = true; $('done-view').hidden = false;
       window.scrollTo(0, 0);
     }
@@ -571,9 +787,10 @@
     }).then(ok).catch(ng);
   }
 
-  function makePayload(withCrops) {
+  function makePayload() {
     return {
       submissionId: state.submissionId,
+      draftId: state.draftId,
       type: state.type,
       date: $('date').value,
       title: $('title').value.trim(),
@@ -583,9 +800,7 @@
       reportBody: $('reportBody').value.trim(),
       author: $('author').value.trim(),
       photos: [0, 1, 2, 3].map(function (i) {
-        var p = { images: state.slots[i], caption: $('cap' + i).value.trim() };
-        if (withCrops) p.crops = state.crops[i].slice(0, state.slots[i].length);
-        return p;
+        return { images: state.slots[i], caption: $('cap' + i).value.trim(), crops: state.crops[i].slice(0, state.slots[i].length) };
       })
     };
   }
@@ -687,7 +902,7 @@
       pic.addEventListener('pointermove', function (e) {
         if (!drag) return;
         var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-        drag = { x: e.clientX, y: e.clientY };
+        drag = { x: e.clientX, y: e.clientY, moved: drag.moved || dx || dy };
         var c = cropAt(pic), im = pic.querySelector('img'), s = $('sheet-wrap').clientWidth / 794;
         var r = { width: pic.offsetWidth * s, height: pic.offsetHeight * s };
         var iw = im.naturalWidth || 1, ih = im.naturalHeight || 1;
@@ -697,19 +912,21 @@
         if (Math.abs(oh) > 1) c.y = Math.max(0, Math.min(100, c.y - dy / oh * 100));
         applyCrop(pic);
       });
-      function end() { drag = null; }
+      function end() { if (drag && drag.moved) saveDraft(); drag = null; }
       pic.addEventListener('pointerup', end);
       pic.addEventListener('pointercancel', end);
       pic.addEventListener('wheel', function (e) {
         e.preventDefault();
         select(pic);
         setZoom(pic, cropAt(pic).zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08));
+        saveDraft();
       }, { passive: false });
     });
   }
   $('zoom').addEventListener('input', function () {
     if (!sel) return;
     setZoom(sel, $('zoom').value / 100);
+    saveDraft();
   });
   // 写真の全体が枠に入る大きさにして、真ん中に置く
   $('whole').addEventListener('click', function () {
@@ -717,12 +934,14 @@
     var c = cropAt(sel);
     c.x = c.y = 50;
     setZoom(sel, FlyerZoomRange(sel).whole);
+    saveDraft();
   });
   $('reset').addEventListener('click', function () {
     if (!sel) return;
     state.crops[+sel.getAttribute('data-slot')][+sel.getAttribute('data-k')] = null;
     applyCrop(sel);
     $('zoom').value = 100;
+    saveDraft();
   });
   // 写真の外を押したら、選んでいる写真を外す
   $('sheet-wrap').addEventListener('pointerdown', function (e) { if (!e.target.closest('.pic')) select(null); });
@@ -807,7 +1026,7 @@
   $('make-pdf').addEventListener('click', function () {
     if (state.sending) return;
     if (!window.modernScreenshot) { editErr('PDF を作る部品を読み込めていません。電波の良い所で、ページを開き直してください。'); return; }
-    var btn = $('make-pdf'), page = $('sheet').querySelector('.page');
+    var btn = $('make-pdf'), page = $('sheet').querySelector('.page'), rev = state.rev;
     state.sending = true; btn.disabled = true; btn.textContent = '書体を用意しています…';
     editErr('');
     select(null);
@@ -820,14 +1039,14 @@
       if (pdfUrl) URL.revokeObjectURL(pdfUrl);
       pdfUrl = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
       btn.textContent = '送っています…（閉じずにお待ちください）';
-      var payload = makePayload(true);
+      var payload = makePayload();
       payload.pdf = toBase64(pdf);
       return new Promise(function (ok, ng) { sendPayload(payload, ok, ng); });
     }).then(function (r) {
       state.sending = false; btn.disabled = false; btn.textContent = 'PDF にして保存';
       if (!r || !r.ok) { editErr((r && r.error) || '保存できませんでした。もう一度押してください。'); return; }
-      try { localStorage.removeItem(KEY); } catch (e) {}
-      $('done-name').textContent = (r.pdfName || r.folderName || '') + ' を保存しました';
+      markSent(rev);
+      $('done-name').textContent = (r.pdfName || r.folderName || '') + ' を保存しました' + (r.replaced ? '（前のチラシと入れ替えました）' : '');
       var dl = $('dl'); dl.href = pdfUrl; dl.setAttribute('download', r.pdfName || 'チラシ.pdf'); dl.hidden = false;
       $('edit-view').hidden = true; $('edit-bar').hidden = true; $('done-view').hidden = false;
       window.scrollTo(0, 0);
@@ -837,16 +1056,12 @@
     });
   });
 
-  $('again').addEventListener('click', function () {
-    state.slots = [[], [], [], []]; state.crops = [[null, null], [null, null], [null, null], [null, null]]; state.submissionId = newId();
-    $('dl').hidden = true;
-    ['title', 'messageExtra', 'reportBody', 'date'].forEach(function (id) { $(id).value = ''; });
-    for (var i = 0; i < 4; i++) { $('cap' + i).value = ''; drawSlot(i); }
-    updatePreview(); saveDraft();
-    if (state.type === 'houkoku') loadAnnai();
+  function backToForm() {
     $('done-view').hidden = true; $('form-view').hidden = false; $('submit-bar').hidden = false;
     window.scrollTo(0, 0);
-  });
+  }
+  $('again').addEventListener('click', function () { newDraft(); backToForm(); });
+  $('fix').addEventListener('click', function () { drawDrafts(); backToForm(); });
 
   loadDraft();
   updatePreview();
