@@ -112,7 +112,7 @@
         im.src = opt.photoUrl(f, i, k);
         add(box, add(pic, im));
       });
-      add(grid, add(el('div', 'cell c' + (i + 1)), box, add(el('div', 'cap'), el('span', 'fit-line', ph.caption || ''))));
+      add(grid, add(el('div', 'cell c' + (i + 1)), box, add(el('div', ph.caption ? 'cap' : 'cap none'), el('span', 'fit-line', ph.caption || ''))));
     });
     return grid;
   }

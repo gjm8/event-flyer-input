@@ -110,7 +110,7 @@
   .sheet-wrap { width: 100%; overflow: hidden; background: #fff; border-radius: 4px; box-shadow: 0 2px 14px rgba(0,0,0,.18); }
   .sheet { width: 794px; transform-origin: 0 0; }
   .sheet .pic { cursor: grab; touch-action: none; }
-  .sheet .pic.sel { outline: 4px solid #1e88e5; outline-offset: -4px; z-index: 2; }
+  .sheet .pic.sel::after { content: ""; position: absolute; inset: 0; z-index: 2; border: 5px solid #1e88e5; pointer-events: none; }   /* 写真の上に描く（outline だと写真に隠れる） */
   .edit-bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.97); border-top: 1px solid var(--line); }
   .edit-bar .in { max-width: 760px; margin: 0 auto; }
   .zoom { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 15px; }
@@ -152,7 +152,7 @@
   </section>
 
   <section class="card">
-    <label class="f">写真とコメント<span class="req">4枠とも必須・1枠に2枚まで</span></label>
+    <label class="f">写真とコメント<span class="req">写真は4枠とも必須・1枠に2枚まで</span></label>
     <div class="hint" style="margin:-2px 0 8px">パソコンでは、写真を何枚かまとめてここへドラッグすると、空いている枠に順に入ります</div>
     <div class="photos" id="photos"></div>
   </section>
@@ -469,7 +469,6 @@
     need($('title').value.trim(), $('title'), state.type === 'annai' ? 'タイトル' : 'イベント名');
     for (var i = 0; i < 4; i++) {
       need(state.slots[i].length > 0, photosEl.children[i].querySelector('.pick'), '写真' + (i + 1));
-      need($('cap' + i).value.trim(), $('cap' + i), '写真' + (i + 1) + 'のコメント');
     }
     if (state.type === 'annai') {
       need($('time').value.trim(), $('time'), '時間');
@@ -478,6 +477,17 @@
       need($('reportBody').value.trim(), $('reportBody'), 'ご様子報告');
     }
     return { miss: miss, first: first };
+  }
+  // コメントのない写真があれば、このままでいいかを聞く（2026-12-08 社長）。「キャンセル」なら、空いているコメント欄へ
+  function capsOk() {
+    var empty = [0, 1, 2, 3].filter(function (i) { return !$('cap' + i).value.trim(); });
+    if (!empty.length) return true;
+    var names = empty.map(function (i) { return '写真' + (i + 1); }).join('、');
+    if (window.confirm('コメントが入っていない写真があります（' + names + '）。\nコメントなしで進めてもいいですか？')) return true;
+    var el = $('cap' + empty[0]);
+    el.scrollIntoView({ block: 'center' });
+    el.focus({ preventScroll: true });
+    return false;
   }
 
   $('send').addEventListener('click', function () {
@@ -489,6 +499,7 @@
       return;
     }
     showErr('');
+    if (!capsOk()) return;
     var payload = makePayload(false);
     state.sending = true;
     var btn = $('send');
@@ -617,6 +628,7 @@
       return;
     }
     showErr('');
+    if (!capsOk()) return;
     cfgPromise.then(function (cfg) {
       var sheet = $('sheet');
       FlyerBuild(sheet, flyerData(), { cfg: cfg, assetBase: 'assets/', photoUrl: function (f, i, k) { return state.slots[i][k]; } });
