@@ -8,7 +8,8 @@
  *     opt.photoUrl(file, slotIndex, k): 写真の URL を返す
  *     opt.assetBase: ロゴ・QR・イラストの置き場所（最後に / を付ける）。中身は template/assets/
  *   FlyerFit(root) … 枠に入りきらない文字を縮める。入りきらなかった所の一覧を返す
- *   FlyerCropStyle(c) … 写真の切り方 {x, y, zoom} を img の style にする
+ *   FlyerPlace(pic, c) … 写真を枠の中に置く。c は {x, y, zoom}（null なら写真の形でおまかせ）
+ *     zoom 1＝枠いっぱい。1 より小さいと縮む（FlyerZoomRange の whole で写真の全体が入る）
  */
 (function (g) {
   'use strict';
@@ -35,16 +36,27 @@
   }
   function cropOf(c) {
     c = c || {};
-    return { x: clamp(c.x, 0, 100, DEFAULT_CROP.x), y: clamp(c.y, 0, 100, DEFAULT_CROP.y), zoom: clamp(c.zoom, 1, 4, DEFAULT_CROP.zoom) };
+    return { x: clamp(c.x, 0, 100, DEFAULT_CROP.x), y: clamp(c.y, 0, 100, DEFAULT_CROP.y), zoom: clamp(c.zoom, 0.05, 4, DEFAULT_CROP.zoom) };
   }
   // 写真の形ごとの見せる所の初期値（デザインレビューの仕様）: 縦長は上から22%、正方形は33%、横長は40%
   function defaultCrop(w, h) {
     var r = (w || 1) / (h || 1);
     return { x: 50, y: r < 0.9 ? 22 : (r <= 1.1 ? 33 : 40), zoom: 1 };
   }
-  function cropStyle(c) {
-    c = cropOf(c);
-    return 'object-position:' + c.x + '% ' + c.y + '%;transform:scale(' + c.zoom + ');transform-origin:' + c.x + '% ' + c.y + '%';
+  // 枠いっぱいを 1 としたときの、全体がちょうど入る大きさ（whole）と、いちばん小さくできる大きさ（min）
+  function zoomRange(pic) {
+    var im = pic.querySelector('img'), a = pic.offsetWidth / (im.naturalWidth || 1), b = pic.offsetHeight / (im.naturalHeight || 1);
+    var whole = Math.min(a, b) / Math.max(a, b) || 1;
+    return { whole: whole, min: Math.max(0.05, whole * 0.7) };
+  }
+  // 写真の大きさと位置を、枠に対する % で決める。x, y は余り（はみ出し）の振り分けなので、枠より小さいときも同じ式で置ける
+  function place(pic, c) {
+    if (c !== undefined) pic._crop = c;
+    var im = pic.querySelector('img'), W = pic.offsetWidth, H = pic.offsetHeight, iw = im.naturalWidth, ih = im.naturalHeight;
+    if (!W || !H || !iw || !ih) return;
+    c = pic._crop ? cropOf(pic._crop) : defaultCrop(iw, ih);
+    var s = Math.max(W / iw, H / ih) * c.zoom, w = iw * s / W * 100, h = ih * s / H * 100;
+    im.style.cssText = 'width:' + w + '%;height:' + h + '%;left:' + (100 - w) * c.x / 100 + '%;top:' + (100 - h) * c.y / 100 + '%';
   }
 
   function art(opt, name, cls) {
@@ -57,7 +69,7 @@
 
   // 題名: 2行になるときに言葉の途中で切れないよう、記号のうしろと「 の前を切れ目にし、短い「…」の中は切らない
   function titleEl(s) {
-    var h = el('h1', 'title'), re = /「[^」]{1,10}」|[♡♥☆★♪！!？?」』]/g, at = 0, m;
+    var h = el('span', 'mk'), re = /「[^」]{1,10}」|[♡♥☆★♪！!？?」』]/g, at = 0, m;
     s = String(s || '');
     while ((m = re.exec(s))) {
       if (m.index > at) add(h, txt(s.slice(at, m.index)));
@@ -66,13 +78,13 @@
       if (at < s.length) add(h, el('wbr'));
     }
     if (at < s.length) add(h, txt(s.slice(at)));
-    return h;
+    return add(el('h1', 'title'), h);   // .mk は黄色の線を敷く範囲（文字の長さに合わせる）
   }
 
   // ヘッダー: 1段目＝種類（案内・報告）とロゴ、2段目＝題名、3段目＝日付
   function header(type, data, opt, heading) {
     var ev = data.event, hd = el('header', 'hd'), top = el('div', 'top');
-    add(top, el('p', 'kind', heading), art(opt, ART[type].head, 'z'), art(opt, 'logo.png', 'logo'));
+    add(top, el('p', 'kind', heading), art(opt, ART[type].head, 'z'), art(opt, 'i_hata.png', 'hata'), art(opt, 'logo.png', 'logo'));
     var d = /^\d{4}-(\d{2})-(\d{2})$/.exec(ev.date || ''), w = /[(（](.)[)）]/.exec(ev.dateLabel || '');
     var when = el('div', 'when');
     add(when, el('span', 'y', ev.year || ''));
@@ -95,20 +107,12 @@
         var im = el('img');
         im.alt = '';
         im.draggable = false;
-        if (crops[k]) {
-          im.setAttribute('style', cropStyle(crops[k]));
-        } else {
-          // 指定がなければ、写真の形で見せる所を決める（縦長は頭から胸、横長は少し上）
-          pic.setAttribute('data-auto', '1');
-          im.setAttribute('style', cropStyle(DEFAULT_CROP));
-          im.addEventListener('load', function () {
-            if (pic.getAttribute('data-auto') === '1') im.setAttribute('style', cropStyle(defaultCrop(im.naturalWidth, im.naturalHeight)));
-          });
-        }
+        pic._crop = crops[k] || null;
+        im.addEventListener('load', function () { place(pic); });
         im.src = opt.photoUrl(f, i, k);
         add(box, add(pic, im));
       });
-      add(grid, add(el('div', 'cell'), box, add(el('div', 'cap'), el('span', 'fit-line', ph.caption || ''))));
+      add(grid, add(el('div', 'cell c' + (i + 1)), box, add(el('div', 'cap'), el('span', 'fit-line', ph.caption || ''))));
     });
     return grid;
   }
@@ -122,8 +126,8 @@
     add(hd.when, el('span', 'time', String(ev.time || '').replace(/：/g, ':').replace(/～/g, '〜')), fee);
     add(page, hd.el, photoGrid(data, opt));
 
-    var t = add(el('div', 'txt'), el('p', 'fit-box', String(ms.template || '').replace(/^　/, '')));
-    if (ms.extra) add(t, el('p', 'extra', ms.extra));
+    // その回だけのメッセージを、定型文の上に置く（2026-12-08 社長）
+    var t = add(el('div', 'txt'), ms.extra ? el('p', 'extra', ms.extra) : null, el('p', 'fit-box', String(ms.template || '').replace(/^　/, '')));
     add(page, add(el('section', 'msg'), art(opt, ART.annai.msg, 'z'), t));
 
     var ah = el('div', 'ah');
@@ -175,7 +179,11 @@
   function fitTitle(e, warns) {
     var s;
     e.classList.add('oneline');
-    for (s = 26; s >= 17; s -= 0.5) { e.style.fontSize = px(s); if (!wide(e)) return; }
+    e.classList.remove('short');
+    for (s = 26; s >= 17; s -= 0.5) {
+      e.style.fontSize = px(s);
+      if (!wide(e)) { if (e.firstChild.offsetWidth < 155 * MM) e.classList.add('short'); return; }   // 両脇が空く長さなら、短い線を添える
+    }
     e.classList.remove('oneline');
     for (s = 17; s >= 13; s -= 0.5) { e.style.fontSize = px(s); if (lines(e) <= 2 && !wide(e)) return; }
     warns.push('題名が長くて入りきりません: ' + e.textContent.slice(0, 20) + '…');
@@ -197,11 +205,11 @@
     for (s = start; s >= 9.5; s -= 0.25) { e.style.fontSize = px(s); if (lines(e) <= src) { ok = true; break; } }
     e.style.paddingRight = '';
     if (!ok) e.style.fontSize = px(10);
-    // 文が多くて写真が低くなりすぎるとき（高さ 52mm 未満）は、文をさらに小さくする
+    // 文が多くて写真が低くなりすぎるとき（高さ 48mm 未満）は、文をさらに小さくする
     var ex = page.querySelector('.extra');
     if (ex) ex.style.fontSize = e.style.fontSize;
-    for (s = 9.5; s >= 8 && ph.offsetHeight < 52 * MM; s -= 0.5) { e.style.fontSize = px(s); if (ex) ex.style.fontSize = px(s); }
-    if (ph.offsetHeight < 42 * MM) warns.push('文が長くて、写真が小さくなっています');
+    for (s = 9.5; s >= 8 && ph.offsetHeight < 48 * MM; s -= 0.5) { e.style.fontSize = px(s); if (ex) ex.style.fontSize = px(s); }
+    if (ph.offsetHeight < 40 * MM) warns.push('文が長くて、写真が小さくなっています');
   }
 
   // 時間と参加費（案内）: 1行に入らなければ小さくする
@@ -210,10 +218,10 @@
     for (s = 15; t && f && s >= 9.5 && wide(w); s -= 0.5) { t.style.fontSize = px(s); f.style.fontSize = px(s); }
     if (wide(w)) warns.push('時間か参加費が長くて入りきりません');
   }
-  // 文が短くて写真の下が 10mm より空くときは、その分だけ写真を高くする（枠 91×76mm まで）
+  // 文が短くて写真の下が 10mm より空くときは、その分だけ写真を高くする（写真の段 168mm まで）
   function fillGap(page) {
     var p = page.querySelector('.photos'), gap = page.querySelector('.msg').offsetTop - (p.offsetTop + p.offsetHeight);
-    if (gap > 10 * MM) p.style.maxHeight = Math.min(166.4 * MM, p.offsetHeight + gap - 6 * MM) + 'px';
+    if (gap > 10 * MM) p.style.maxHeight = Math.min(168 * MM, p.offsetHeight + gap - 6 * MM) + 'px';
   }
 
   function FlyerFit(root) {
@@ -225,6 +233,7 @@
     fitCaps(Array.prototype.slice.call(page.querySelectorAll('.cap .fit-line')), warns);
     fitText(page.querySelector('.fit-box'), page, warns);
     fillGap(page);
+    Array.prototype.forEach.call(page.querySelectorAll('.pic'), function (pic) { place(pic); });   // 枠の高さが決まったので置き直す
     if (page.scrollHeight > page.clientHeight + 1 || page.scrollWidth > page.clientWidth + 1) warns.push('ページからはみ出しています');
     return warns;
   }
@@ -235,7 +244,7 @@
     Array.prototype.forEach.call(root.querySelectorAll('.pic'), function (pic) {
       var im = pic.querySelector('img');
       if (!im || !im.naturalWidth) return;
-      var cover = Math.max(pic.offsetWidth / MM / im.naturalWidth, pic.offsetHeight / MM / im.naturalHeight);   // 写真1ピクセルが何 mm になるか
+      var cover = im.offsetWidth / MM / im.naturalWidth;   // 写真1ピクセルが何 mm になるか
       var dpi = 25.4 / cover;
       if (dpi < 96) warns.push('写真' + (+pic.getAttribute('data-slot') + 1) + 'が小さいので、印刷すると粗く出ます（約' + Math.round(dpi) + 'dpi）');
     });
@@ -244,7 +253,8 @@
 
   g.FlyerBuild = FlyerBuild;
   g.FlyerFit = FlyerFit;
-  g.FlyerCropStyle = cropStyle;
+  g.FlyerPlace = place;
+  g.FlyerZoomRange = zoomRange;
   g.FlyerCropOf = cropOf;
   g.FlyerDefaultCrop = defaultCrop;
   g.FlyerPhotoWarnings = FlyerPhotoWarnings;

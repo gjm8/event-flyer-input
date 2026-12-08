@@ -1,9 +1,9 @@
 /* イベントチラシ 共通の見た目（A4 縦・mm で組む）
  * PC 側の PDF 作り（render.py）と、Web で仕上げる画面（gas/index.html）の両方で使う。
  * デザインは 2026-12-07 の A2案（社長決定）。決まり:
- *   - ゴテゴテしない。イラストは1枚に3〜4点まで（ザカさん2場面・FAX・猫）
+ *   - ゴテゴテしない。イラストは小さく（ザカさん2場面・旗・FAX・猫）
  *   - ヘッダーは低く（写真が紙の上から約45mm で始まる）。種類は色の帯に白抜き。案内＝赤、報告＝緑
- *   - 写真の枠は 4:3（91×68mm）が基準。文が長い回だけ低くなる（flyer.js の fitText）
+ *   - 写真は色のフレームに入れ、幅に大小をつける（2026-12-08）。文が長い回だけ低くなる（flyer.js の fitText）
  *   - 文字は FAX で白黒になっても読める濃い色だけ。明るい色は飾りだけ
  *   - 種類を増やすときは、色（--main）とイラスト（flyer.js の ART）を替える
  * すべて .page の中に閉じている（入力画面の見た目に影響しない）。
@@ -40,8 +40,17 @@ body.print { margin: 0; width: 210mm; height: 297mm; -webkit-print-color-adjust:
   font-size: 21pt; letter-spacing: .06em; line-height: 1; white-space: nowrap;
 }
 .page .top .z { height: 15.5mm; margin-left: 2.5mm; }
+.page .top .hata { width: 40mm; margin-left: 3mm; align-self: flex-start; }
 .page .logo { width: 43mm; margin-left: auto; align-self: center; }
-.page .title { margin-top: 2mm; font-size: 26pt; line-height: 1.18; letter-spacing: .01em; word-break: auto-phrase; text-wrap: balance; text-spacing-trim: trim-start; }
+.page .title { margin-top: 2mm; text-align: center; font-size: 26pt; line-height: 1.18; letter-spacing: .01em; word-break: auto-phrase; text-wrap: balance; text-spacing-trim: trim-start; }
+/* 題名の下半分に黄色の線（FAX では消えて、黒い文字だけ残る）。両脇の短い線は、題名が短いときだけ */
+.page .title .mk {
+  position: relative; padding: 0 .18em; background: linear-gradient(#FFDD55, #FFDD55) 0 90% / 100% 34% no-repeat;   /* transparent を混ぜると、PDF で端に黒い細線が出る */
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.page .title.short .mk::before, .page .title.short .mk::after { content: ""; position: absolute; top: 50%; width: 6.4mm; height: 9mm; margin-top: -4.5mm; }
+.page .title.short .mk::before { right: 100%; margin-right: 1.6mm; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 34'%3E%3Cpath d='M3 5L11 12M1 17L10 19M9 30L14 26' fill='none' stroke='%23E06A10' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+.page .title.short .mk::after { left: 100%; margin-left: 1.6mm; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 34'%3E%3Cpath d='M21 5L13 12M23 17L14 19M15 30L10 26' fill='none' stroke='%23E06A10' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat; }
 .page .title.oneline { white-space: nowrap; }
 .page .title.oneline wbr { display: none; }
 .page .nb { white-space: nowrap; }
@@ -57,18 +66,34 @@ body.print { margin: 0; width: 210mm; height: 297mm; -webkit-print-color-adjust:
 .page .when .fee small { margin-right: 2mm; font-size: 10.5pt; font-weight: 700; color: var(--ink); }
 .page .when .did { margin-left: 7mm; font-size: 14pt; }
 
-/* ---------- 写真 2×2（枠は 4:3 が上限。文が長い回だけ低くなる） ---------- */
+/* ---------- 写真（2026-12-08 フレームを強くした） ----------
+ * 薄い色の面の上に、色のフレームの「貼った写真」を4枚。上の段は左が広く、下の段は右が広い。少しだけ傾ける。
+ * 面の色はごく薄く（FAX では白になる）。フレームは FAX でも線で残る濃さ */
+.page.t-annai   { --men: #FFF1CF; --ten: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='3' fill='%23FFE3A3'/%3E%3C/svg%3E"); --c1: #E0492F; --c2: #CC7700; --c3: #3E9150; --c4: #2F83BD; }
+.page.t-houkoku { --men: #E8F3DC; --ten: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='3' fill='%23CFE5BA'/%3E%3C/svg%3E"); --c1: #3E9150; --c2: #CC7700; --c3: #2F83BD; --c4: #E0492F; }
 .page .photos {
-  flex: 1 1 0; min-height: 0; max-height: 150.9mm; margin-top: 2.4mm;
-  display: grid; grid-template-columns: 91mm 91mm; grid-template-rows: 1fr 1fr; gap: 2.4mm 4mm;
+  flex: 1 1 0; min-height: 0; max-height: 156mm; margin: 2.6mm -12mm 0; padding: 5mm 12mm 5.4mm;
+  display: grid; grid-template-columns: 87mm 4mm 4mm 4mm 87mm; grid-template-rows: 1fr 1fr; gap: 4.6mm 0;   /* 横の間隔も 0 と書く（入力画面の .photos の gap が効かないように） */
+  background: var(--ten) 2.5mm 0 / 7mm 7mm, var(--men);
 }
-.page .cell { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.page .ph { position: relative; flex: 1 1 0; min-height: 0; display: flex; gap: 1mm; overflow: hidden; border-radius: 2mm; }
-/* 白い背景の写真が紙に溶けないように、ふちに細い線 */
-.page .ph::after { content: ""; position: absolute; inset: 0; border: .25mm solid #B5AFA6; border-radius: 2mm; pointer-events: none; }
+.page .cell {
+  position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 1.8mm 1.8mm 0;
+  background: #fff; border: .7mm solid var(--c); border-radius: 1.6mm; box-shadow: 1.3mm 1.3mm 0 var(--c);
+}
+.page .c1 { --c: var(--c1); grid-area: 1 / 1 / 2 / 4; transform: rotate(-.7deg); }
+.page .c2 { --c: var(--c2); grid-area: 1 / 5 / 2 / 6; transform: rotate(.9deg); }
+.page .c3 { --c: var(--c3); grid-area: 2 / 1 / 3 / 2; transform: rotate(.8deg); }
+.page .c4 { --c: var(--c4); grid-area: 2 / 3 / 3 / 6; transform: rotate(-.6deg); }
+/* 上に貼ったテープ */
+.page .cell::before {
+  content: ""; position: absolute; z-index: 3; top: -2.6mm; left: 50%; width: 21mm; height: 4.8mm; margin-left: -10.5mm;
+  background: repeating-linear-gradient(115deg, #FFD95A 0 1.6mm, #FFEBA6 1.6mm 3.2mm); transform: rotate(-2.5deg);
+}
+.page .c2::before, .page .c3::before { transform: rotate(2.5deg); }
+.page .ph { position: relative; flex: 1 1 0; min-height: 0; display: flex; gap: 1mm; overflow: hidden; border-radius: .8mm; background: #fff; }
 .page .pic { position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; }
-.page .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; }
-.page .cap { flex: 0 0 6mm; height: 6mm; padding-top: 1.3mm; text-align: center; }
+.page .pic img { position: absolute; max-width: none; user-select: none; -webkit-user-drag: none; }   /* 大きさと位置は flyer.js の place */
+.page .cap { flex: 0 0 6.6mm; height: 6.6mm; padding-top: 1.2mm; text-align: center; }
 .page .cap .fit-line { display: block; white-space: nowrap; overflow: hidden; font-weight: 700; font-size: 10.5pt; line-height: 1.2; }
 
 /* ---------- 文（ザカさんの横） ---------- */

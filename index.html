@@ -114,7 +114,8 @@
   .edit-bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.97); border-top: 1px solid var(--line); }
   .edit-bar .in { max-width: 760px; margin: 0 auto; }
   .zoom { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 15px; }
-  .zoom input { flex: 1; height: 32px; }
+  .zoom input { flex: 1; min-width: 0; height: 32px; }
+  .zoom span, .zoom button { white-space: nowrap; }
   .zoom button { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; font-size: 14px; }
   .edit-bar #make-pdf { display: block; width: 100%; min-height: 54px; font-size: 18px; font-weight: 700; border: none; border-radius: 12px; background: var(--main); color: #fff; }
   .edit-bar #make-pdf:disabled { opacity: .55; }
@@ -168,12 +169,12 @@
       </div>
     </div>
     <div class="field">
-      <label class="f">メッセージ（定型文・自動）</label>
-      <div class="preview" id="msg-preview"></div>
+      <label class="f" for="messageExtra">オリジナルメッセージ（あれば）</label>
+      <textarea id="messageExtra" name="messageExtra" placeholder="定型文の上に入る、このイベントだけの文"></textarea>
     </div>
     <div class="field">
-      <label class="f" for="messageExtra">追記（あれば）</label>
-      <textarea id="messageExtra" name="messageExtra" placeholder="定型文のあとに付け足す文"></textarea>
+      <label class="f">定型文（自動で入ります）</label>
+      <div class="preview" id="msg-preview"></div>
     </div>
   </section>
 
@@ -208,14 +209,14 @@
 <div class="edit" id="edit-view" hidden>
   <div class="edit-top">
     <button type="button" id="back">← 入力に戻る</button>
-    <p class="hint">写真を指（マウス）で動かすと、見せる所が変わります。写真をタップすると、下のつまみで大きさを変えられます。</p>
+    <p class="hint">写真を指（マウス）で動かすと、見せる所が変わります。写真をタップすると、下のつまみで大きく・小さくできます。「全体を入れる」を押すと、写真が切れずに入ります。</p>
   </div>
   <div class="sheet-wrap" id="sheet-wrap"><div class="sheet" id="sheet"></div></div>
   <div class="msg-err" id="edit-err" role="alert" hidden></div>
 </div>
 <div class="edit-bar" id="edit-bar" hidden>
   <div class="in">
-    <div class="zoom"><span>大きさ</span><input type="range" id="zoom" min="100" max="300" step="5" value="100" disabled aria-label="写真の大きさ"><button type="button" id="reset" disabled>位置を戻す</button></div>
+    <div class="zoom"><span>大きさ</span><input type="range" id="zoom" min="50" max="300" step="1" value="100" disabled aria-label="写真の大きさ"><button type="button" id="whole" disabled>全体を入れる</button><button type="button" id="reset" disabled>戻す</button></div>
     <button type="button" id="make-pdf">PDF にして保存</button>
   </div>
 </div>
@@ -530,7 +531,7 @@
         // おまかせの切り方は写真を読み込んだときに決まる。読み込み済みだった写真にも当てる
         imgs.forEach(function (im) {
           var pic = im.closest('.pic');   // ロゴやイラストは写真ではないので飛ばす
-          if (pic && pic.getAttribute('data-auto') === '1') im.setAttribute('style', FlyerCropStyle(FlyerDefaultCrop(im.naturalWidth, im.naturalHeight)));
+          if (pic) FlyerPlace(pic);
         });
         FlyerFit(holder);
         return embedFonts(page);
@@ -639,22 +640,28 @@
   }
   function editErr(t) { var e = $('edit-err'); e.textContent = t; e.hidden = !t; }
 
-  function cropAt(i, k) {
-    var c = state.crops[i][k];
-    if (!c) { c = FlyerCropOf(null); state.crops[i][k] = c; }
-    return c;
+  function cropAt(pic) {
+    var i = +pic.getAttribute('data-slot'), k = +pic.getAttribute('data-k'), im = pic.querySelector('img');
+    if (!state.crops[i][k]) state.crops[i][k] = FlyerDefaultCrop(im.naturalWidth, im.naturalHeight);
+    return state.crops[i][k];
   }
   function applyCrop(pic) {
-    var i = +pic.getAttribute('data-slot'), k = +pic.getAttribute('data-k');
-    pic.querySelector('img').setAttribute('style', FlyerCropStyle(cropAt(i, k)));
+    FlyerPlace(pic, cropAt(pic));
+  }
+  function setZoom(pic, z) {
+    var c = cropAt(pic);
+    c.zoom = Math.max(FlyerZoomRange(pic).min, Math.min(3, z));
+    $('zoom').value = Math.round(c.zoom * 100);
+    applyCrop(pic);
   }
   function select(pic) {
     if (sel) sel.classList.remove('sel');
     sel = pic;
-    $('zoom').disabled = $('reset').disabled = !pic;
+    $('zoom').disabled = $('whole').disabled = $('reset').disabled = !pic;
     if (!pic) { $('zoom').value = 100; return; }
     pic.classList.add('sel');
-    $('zoom').value = Math.round(cropAt(+pic.getAttribute('data-slot'), +pic.getAttribute('data-k')).zoom * 100);
+    $('zoom').min = Math.ceil(FlyerZoomRange(pic).min * 100);   // 写真の形で、縮められる下限が変わる
+    $('zoom').value = Math.round(cropAt(pic).zoom * 100);
   }
   function bindPics() {
     Array.prototype.forEach.call($('sheet').querySelectorAll('.pic'), function (pic) {
@@ -669,13 +676,13 @@
         if (!drag) return;
         var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
         drag = { x: e.clientX, y: e.clientY };
-        var i = +pic.getAttribute('data-slot'), k = +pic.getAttribute('data-k'), c = cropAt(i, k);
-        var im = pic.querySelector('img'), r = pic.getBoundingClientRect();
+        var c = cropAt(pic), im = pic.querySelector('img'), s = $('sheet-wrap').clientWidth / 794;
+        var r = { width: pic.offsetWidth * s, height: pic.offsetHeight * s };
         var iw = im.naturalWidth || 1, ih = im.naturalHeight || 1;
         var cs = Math.max(r.width / iw, r.height / ih);
-        var ow = iw * cs * c.zoom - r.width, oh = ih * cs * c.zoom - r.height;   // はみ出している量（画面の点）
-        if (ow > 1) c.x = Math.max(0, Math.min(100, c.x - dx / ow * 100));
-        if (oh > 1) c.y = Math.max(0, Math.min(100, c.y - dy / oh * 100));
+        var ow = iw * cs * c.zoom - r.width, oh = ih * cs * c.zoom - r.height;   // はみ出している量（画面の点）。枠より小さいときはマイナス＝余り
+        if (Math.abs(ow) > 1) c.x = Math.max(0, Math.min(100, c.x - dx / ow * 100));
+        if (Math.abs(oh) > 1) c.y = Math.max(0, Math.min(100, c.y - dy / oh * 100));
         applyCrop(pic);
       });
       function end() { drag = null; }
@@ -684,17 +691,20 @@
       pic.addEventListener('wheel', function (e) {
         e.preventDefault();
         select(pic);
-        var c = cropAt(+pic.getAttribute('data-slot'), +pic.getAttribute('data-k'));
-        c.zoom = Math.max(1, Math.min(3, c.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08)));
-        $('zoom').value = Math.round(c.zoom * 100);
-        applyCrop(pic);
+        setZoom(pic, cropAt(pic).zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08));
       }, { passive: false });
     });
   }
   $('zoom').addEventListener('input', function () {
     if (!sel) return;
-    cropAt(+sel.getAttribute('data-slot'), +sel.getAttribute('data-k')).zoom = $('zoom').value / 100;
-    applyCrop(sel);
+    setZoom(sel, $('zoom').value / 100);
+  });
+  // 写真の全体が枠に入る大きさにして、真ん中に置く
+  $('whole').addEventListener('click', function () {
+    if (!sel) return;
+    var c = cropAt(sel);
+    c.x = c.y = 50;
+    setZoom(sel, FlyerZoomRange(sel).whole);
   });
   $('reset').addEventListener('click', function () {
     if (!sel) return;
