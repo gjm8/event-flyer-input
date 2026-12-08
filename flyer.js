@@ -119,6 +119,14 @@
 
   function bigNo(label, no) { return add(el('strong'), el('small', null, label), txt(no)); }
 
+  // 連絡先（案内・報告とも同じ形）
+  function footer(fx, opt) {
+    var who = el('div', 'who');
+    add(who, el('b', null, fx.nameFull), el('span', null, fx.zip + ' ' + fx.address + '　担当 ' + fx.staff),
+      el('span', null, 'TEL ' + fx.tel + '　FAX ' + fx.fax + '　事業所番号 ' + fx.officeNo));
+    return add(el('footer', 'foot'), who, add(el('div', 'insta'), art(opt, 'i_neko.png', 'cat'), art(opt, 'qr.png', 'qr')));
+  }
+
   function buildAnnai(page, data, opt) {
     var fx = opt.cfg.fixed, tx = opt.cfg.annai, ev = data.event, ms = data.message || {};
     var hd = header('annai', data, opt, tx.heading);
@@ -137,10 +145,7 @@
     add(form, f('f1', '貴事業所名'), f('f2', 'お電話番号'), f('f3', 'ご参加者お名前'), f('f4', 'ご参加人数', '名様', 'i'), f('f5', 'ご要望・その他', tx.applyNote, 'small'));
     add(page, add(el('section', 'apply'), ah, form));
 
-    var who = el('div', 'who');
-    add(who, el('b', null, fx.nameFull), el('span', null, fx.zip + ' ' + fx.address + '　担当 ' + fx.staff),
-      el('span', null, 'TEL ' + fx.tel + '　FAX ' + fx.fax + '　事業所番号 ' + fx.officeNo));
-    add(page, add(el('footer', 'foot'), who, add(el('div', 'insta'), art(opt, 'i_neko.png', 'cat'), art(opt, 'qr.png', 'qr'))));
+    add(page, footer(fx, opt));
   }
 
   function buildHoukoku(page, data, opt) {
@@ -152,12 +157,9 @@
     var t = add(el('div', 'txt'), el('h2', null, tx.reportHeading), el('p', 'fit-box', (data.report && data.report.body) || ''));
     add(page, add(el('section', 'msg'), art(opt, ART.houkoku.msg, 'z'), t));
 
-    var who = el('div', 'who');
-    add(who, el('b', null, fx.nameFull), el('p', 'intro', String(tx.intro || '').replace(/[　\n]/g, '')),
-      el('span', null, fx.zip + ' ' + fx.address), el('span', null, '事業所番号 ' + fx.officeNo + '　担当 ' + fx.staff));
-    var tel = add(el('div', 'tel'), el('small', null, tx.contactLead), bigNo('TEL', fx.tel), el('span', null, 'FAX ' + fx.fax));
-    var insta = add(el('div', 'insta'), art(opt, 'i_neko.png', 'cat'), art(opt, 'qr.png', 'qr'));
-    add(page, add(el('footer', 'foot'), who, add(el('div', 'con'), tel, insta)));
+    // 呼びかけと電話番号（2026-12-08 社長: 説明より「お待ちしています」。文は短く、字は大きく）
+    // 1段目: 見出し／電話のひとこと（同じ高さ）、2段目: 文／電話番号
+    add(page, add(el('section', 'invite'), el('h2', null, tx.callHeading), el('p', 'lead', tx.contactLead), el('p', 'intro', tx.intro), bigNo('TEL', fx.tel)), footer(fx, opt));
   }
 
   function FlyerBuild(root, data, opt) {

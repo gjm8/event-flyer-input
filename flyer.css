@@ -130,15 +130,10 @@ body.print { margin: 0; width: 210mm; height: 297mm; -webkit-print-color-adjust:
 .page .insta .cat { height: 12.5mm; margin-right: 3mm; }
 .page .insta .qr { width: 18.5mm; }
 
-/* 報告: 事業所の紹介と連絡先を1つに */
-.page.t-houkoku .foot { margin-top: 0; padding-top: 3.2mm; border-top: .6mm solid var(--ink); gap: 8mm; align-items: stretch; }
-.page.t-houkoku .who { flex: 1 1 0; min-width: 0; }
-.page .intro { margin: .6mm 0 1.2mm; font-size: 9pt; line-height: 1.58; text-align: justify; }
-.page .con { flex: 0 0 auto; display: flex; align-items: flex-end; gap: 5mm; }
-.page .tel { text-align: right; }
-.page .tel > small { font-size: 8.5pt; font-weight: 700; line-height: 1.4; }
-.page .tel strong { display: flex; align-items: baseline; justify-content: flex-end; font-size: 25pt; line-height: 1.05; color: var(--main); }
-.page .tel strong small { margin-right: 1.5mm; font-size: 13pt; }
-.page.t-houkoku .insta { margin-left: 0; flex-direction: column; align-items: center; }
-.page.t-houkoku .insta .cat { width: 20mm; height: auto; margin: 0 0 -.6mm; }
-.page.t-houkoku .insta .qr { width: 22mm; }
+/* ---------- 報告: 呼びかけと電話番号（左＝見出しと文、右＝ひとことと番号。段ごとに高さをそろえる） ---------- */
+.page .invite { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 3mm 1mm 0; border-top: .6mm solid var(--ink); }
+.page .invite h2 { font-size: 19pt; line-height: 1.2; color: var(--main); white-space: nowrap; }
+.page .invite .lead { font-weight: 700; font-size: 12pt; line-height: 1.2; text-align: center; white-space: nowrap; }
+.page .intro { margin-top: 1.4mm; font-size: 12pt; line-height: 1.6; white-space: pre-line; }
+.page .invite strong { font-size: 30pt; line-height: 1; color: var(--main); }
+.page .invite strong small { margin-right: 1.5mm; font-size: 15pt; }
