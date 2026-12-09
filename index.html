@@ -7,8 +7,8 @@
 <title>イベントチラシ 入力</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@700;900&family=BIZ+UDPGothic:wght@400;700&family=Barlow+Semi+Condensed:wght@800&display=block">
 <!-- チラシの見た目と組み立て（PC 側の PDF 作りと同じもの）。GitHub Pages では同じ場所に置いてある -->
-<link rel="stylesheet" href="flyer.css?v=4947edb2ab">
-<script src="flyer.js?v=4947edb2ab"></script>
+<link rel="stylesheet" href="flyer.css?v=f2c518a40f">
+<script src="flyer.js?v=f2c518a40f"></script>
 <!-- 画面の見た目を画像にする部品（MIT）。PDF にするときだけ使う -->
 <script src="https://cdn.jsdelivr.net/npm/modern-screenshot@4.7.0/dist/index.js" defer></script>
 <style>
@@ -308,9 +308,10 @@
   // 画面を開いたとき・裏から戻ったとき・10分ごと・送る直前に、公開している版（version.json）と比べ、
   // 新しければ読み込み直す。入力は下書きに残っているので消えない。
   // APP_VERSION は、GitHub Pages に置くとき deploy_pages.py が版の番号に置き換える（'dev' のままなら確かめない）
-  var APP_VERSION = '4947edb2ab';
+  var APP_VERSION = 'f2c518a40f';
   var VQ = APP_VERSION === 'dev' ? '' : '?v=' + APP_VERSION;   // 部品も版ごとに別の名前で取り寄せる（古い部品が残らない）
   var newer = '', loadingPhotos = 0, lastSave = null, noteTimer = 0, upgraded = false;
+  var checking = false;   // 送るだけ・仕上げへ・PDF にして保存 を押して、版を確かめている間（送っている途中と同じ扱い）
   try {
     var tried0 = JSON.parse(sessionStorage.getItem(KEY + '_reload') || 'null');
     upgraded = !!(tried0 && tried0.v === APP_VERSION);   // 読み込み直して、新しい版になれた
@@ -352,21 +353,27 @@
   }
   // 入力の画面にいて、何も途中でないときだけ、自分から読み込み直す
   function maybeNewer() {
-    if (newer && !state.sending && !st && !loadingPhotos && $('edit-view').hidden && $('done-view').hidden) goNewer(newer, 'auto');
+    if (newer && !state.sending && !checking && !st && !loadingPhotos && $('edit-view').hidden && $('done-view').hidden) goNewer(newer, 'auto');
   }
   function autoCheck() {
     if (document.hidden || APP_VERSION === 'dev') return;
     latestVersion().then(function (v) { if (v) { newer = v; maybeNewer(); } });
   }
-  // 送るだけ・仕上げへ・PDF にして保存 の前に確かめる。新しい版があれば、読み込み直してから続ける
+  // 送るだけ・仕上げへ・PDF にして保存 の前に確かめる。新しい版があれば、読み込み直してから続ける。
+  // 確かめている間（電波が悪いと最大4秒）も、送っている途中と同じ扱いにする: ボタンはすぐ押せなくし、前の知らせは消し、
+  // 下書きを開く・新しく作る・消す などは止める（止めないと、確かめ終わったときに別のチラシを送ってしまう。2026-12-09 宿題13）
   function whenCurrent(btn, after, go) {
-    if (state.sending || btn.getAttribute('data-checking')) return;
-    btn.setAttribute('data-checking', '1');
+    if (state.sending || checking) return;
+    checking = true; btn.disabled = true;
+    if (after === 'pdf') editErr(''); else showErr('');
+    function done() {
+      checking = false; btn.disabled = false;
+      if ($('draft-err').textContent === CHECKING_MSG) draftErr('');
+    }
     latestVersion().then(function (v) {
-      btn.removeAttribute('data-checking');
-      if (!v) return go();
+      if (!v) { done(); return go(); }
       newer = v;
-      return goNewer(v, after).then(function (reloading) { if (!reloading) go(); });
+      return goNewer(v, after).then(function (reloading) { if (!reloading) { done(); go(); } });   // 読み込み直すときは、押せないまま
     });
   }
   // 読み込み直したあと。新しい版になれなかったとき（公開の反映待ち）は「しました」と言わない
@@ -854,9 +861,11 @@
   }
   function draftErr(s) { var e = $('draft-err'); e.textContent = s; e.hidden = !s; }
   function setCurrent(id) { try { if (id) localStorage.setItem(KEY + '_cur', id); else localStorage.removeItem(KEY + '_cur'); } catch (e) {} }
+  var CHECKING_MSG = '準備しています。少しお待ちください。';
   function busy() {
     if (state.sending) draftErr('送っている途中です。終わるまでお待ちください。');
-    return state.sending;
+    else if (checking) draftErr(CHECKING_MSG);
+    return state.sending || checking;
   }
 
   function record() {
@@ -955,7 +964,7 @@
     var d = drafts.filter(function (x) { return x.id === id; })[0], from = state.rev;
     if (!d) return Promise.resolve();
     return dbRun('readonly', function (ds, ps) { return ps.get(id); }).then(function (p) {
-      if (state.rev !== from || state.sending) return;   // 読んでいる間に別の操作をした
+      if (state.rev !== from || state.sending || checking) return;   // 読んでいる間に別の操作をした
       d.stored = true;
       show(d, p);
       setCurrent(d.sentAt && !d.dirty ? '' : id);
