@@ -7,6 +7,7 @@
  *     opt.cfg: generator/config.json の中身（事業所の固定情報・決まった文）
  *     opt.photoUrl(file, slotIndex, k): 写真の URL を返す
  *     opt.assetBase: ロゴ・QR・イラストの置き場所（最後に / を付ける）。中身は template/assets/
+ *     opt.assetQuery: 画像の名前の後ろに付ける文字（入力画面が版ごとに '?v=…' を渡す。無くてよい）
  *   FlyerFit(root) … 枠に入りきらない文字を縮める。入りきらなかった所の一覧を返す
  *   FlyerPlace(pic, c) … 写真を枠の中に置く。c は {x, y, zoom}（null なら写真の形でおまかせ）
  *     zoom 1＝枠いっぱい。1 より小さいと縮む（FlyerZoomRange の whole で写真の全体が入る）
@@ -63,7 +64,7 @@
     var im = el('img', cls);
     im.alt = '';
     im.draggable = false;
-    im.src = (opt.assetBase || '') + name;
+    im.src = (opt.assetBase || '') + name + (opt.assetQuery || '');
     return im;
   }
 
