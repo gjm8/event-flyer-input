@@ -7,8 +7,8 @@
 <title>イベントチラシ 入力</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@700;900&family=BIZ+UDPGothic:wght@400;700&family=Barlow+Semi+Condensed:wght@800&display=block">
 <!-- チラシの見た目と組み立て（PC 側の PDF 作りと同じもの）。GitHub Pages では同じ場所に置いてある -->
-<link rel="stylesheet" href="flyer.css?v=cc459d8087">
-<script src="flyer.js?v=cc459d8087"></script>
+<link rel="stylesheet" href="flyer.css?v=497940f987">
+<script src="flyer.js?v=497940f987"></script>
 <!-- 画面の見た目を画像にする部品（MIT）。PDF にするときだけ使う -->
 <script src="https://cdn.jsdelivr.net/npm/modern-screenshot@4.7.0/dist/index.js" defer></script>
 <style>
@@ -18,6 +18,7 @@
     --ok: #2f7a4b; --err: #c62828;
   }
   body.houkoku { --main: #2f7a4b; --main-soft: #e8f3ec; }
+  body.kojin { --main: #b84a08; --main-soft: #fdf0e6; }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
   body {
@@ -26,9 +27,9 @@
   }
   .wrap { max-width: 760px; margin: 0 auto; padding: 16px 14px 4px; }
   h1 { font-size: 20px; margin: 4px 0 12px; }
-  .type-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .type-switch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
   .type-switch button {
-    min-height: 56px; font-size: 18px; font-weight: 700; border-radius: 12px;
+    padding: 0 2px; min-height: 56px; font-size: 18px; font-weight: 700; border-radius: 12px;
     border: 2px solid var(--line); background: var(--card); color: var(--sub); cursor: pointer;
   }
   .type-switch button[aria-pressed="true"] { border-color: var(--main); background: var(--main); color: #fff; }
@@ -39,6 +40,15 @@
     min-height: 46px; padding: 0 6px; font-size: 16px; font-weight: 700; border-radius: 10px;
     border: 2px solid var(--line); background: var(--card); color: var(--sub);
   }
+  /* 個人の様子: 選ぶボタン（新規／既存・1日／最近のご様子・あいさつ・枚数） */
+  .pills { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: 4px; }
+  .pills button { min-height: 46px; padding: 4px 2px; font-size: 15px; font-weight: 700; line-height: 1.3; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--sub); }
+  .pills button small { display: block; font-size: 12px; font-weight: 400; }
+  .pills button[aria-pressed="true"] { border-color: var(--main); background: var(--main-soft); color: var(--main); }
+  .cap-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .cap-row .cap { flex: 1 1 170px; }
+  .cap-row input[type=time], .cap-row input[type=date] { flex: 0 0 auto; width: 150px; }
+  input[type=time] { font-size: 16px; padding: 10px 12px; min-height: 46px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font-family: inherit; }
   .kind-switch button[aria-pressed="true"] { border-color: var(--main); background: var(--main-soft); color: var(--main); }
   section.card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; border: 1px solid var(--line); }
   label.f { display: block; font-weight: 700; margin: 0 0 6px; }
@@ -49,6 +59,7 @@
     border: 1.5px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font-family: inherit;
   }
   textarea { min-height: 110px; resize: vertical; }
+  #kTop, #kEnd { min-height: 0; line-height: 1.5; }
   input:focus, textarea:focus { outline: none; border-color: var(--main); }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .field + .field { margin-top: 12px; }
@@ -121,8 +132,10 @@
   .edit-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
   .edit-top button { min-height: 44px; padding: 0 14px; font-size: 15px; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); white-space: nowrap; }
   .edit-top .hint { margin: 0; }
-  .sheet-wrap { width: 100%; overflow: hidden; background: #fff; border-radius: 4px; box-shadow: 0 2px 14px rgba(0,0,0,.18); }
+  .sheet-wrap { width: 100%; overflow: hidden; overflow: clip;   /* clip: 写真へ移動したとき、中身だけがずれないように */ background: #fff; border-radius: 4px; box-shadow: 0 2px 14px rgba(0,0,0,.18); }
   .sheet { width: 794px; transform-origin: 0 0; }
+  .sheet .page + .page { margin-top: 14px; }   /* 個人の様子で2ページのとき */
+  .sheet-wrap.two { background: #8b857f; }
   .sheet .pic { cursor: grab; touch-action: none; }
   .sheet .pic.sel::after { content: ""; position: absolute; inset: 0; z-index: 2; border: 5px solid #1e88e5; pointer-events: none; }   /* 写真の上に描く（outline だと写真に隠れる） */
   .edit-bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.97); border-top: 1px solid var(--line); }
@@ -143,6 +156,7 @@
   .draft .sub { display: block; font-size: 13px; color: var(--sub); }
   .draft .tag { display: inline-block; margin-right: 6px; padding: 0 7px; border-radius: 6px; font-size: 12px; font-weight: 700; color: #fff; background: #b8312f; }
   .draft .tag.houkoku { background: #2f7a4b; }
+  .draft .tag.kojin { background: #b84a08; }
   .draft .st { font-size: 13px; font-weight: 700; color: #8a5a00; }
   .draft .st.sent { color: var(--ok); }
   .draft button { min-height: 44px; padding: 0 12px; font-size: 15px; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); white-space: nowrap; }
@@ -190,14 +204,15 @@
     <div class="drafts-top"><span class="f-title">下書き・送ったもの</span><button type="button" id="draft-new">＋ 新しく作る</button></div>
     <div id="draft-list"></div>
     <button type="button" class="drafts-more" id="draft-more" hidden></button>
-    <div class="hint">写真も一緒に、この端末の中だけに自動で残ります</div>
+    <div class="hint">写真も一緒に、この端末の中だけに自動で残ります<span class="only-kojin" hidden>。送った「個人」は、14日たつと自動で消えます</span></div>
   </section>
   <div class="msg-err" id="draft-err" role="alert" hidden></div>
-  <div class="resend" id="resend-note" hidden>送信済みのチラシを直しています。送ると、前のチラシと入れ替わります。<br>別のイベントを作るときは、上の「新しく作る」を押してください。</div>
+  <div class="resend" id="resend-note" hidden>送信済みの<span class="not-kojin">チラシ</span><span class="only-kojin" hidden>様子報告</span>を直しています。送ると、前の分と入れ替わります。<br>別の<span class="not-kojin">イベント</span><span class="only-kojin" hidden>方</span>を作るときは、上の「新しく作る」を押してください。</div>
 
   <div class="type-switch" role="group" aria-label="種類">
     <button type="button" data-type="annai" aria-pressed="true">案内<small>開催前・FAX 用</small></button>
     <button type="button" data-type="houkoku" aria-pressed="false">報告<small>開催後・ご様子</small></button>
+    <button type="button" data-type="kojin" aria-pressed="false">個人<small>お一人の様子</small></button>
   </div>
 
   <div class="kind-switch only-annai" role="group" aria-label="案内の見出し">
@@ -212,12 +227,37 @@
     <button type="button" class="annai-more" id="annai-more" hidden></button>
   </section>
 
-  <section class="card">
+  <section class="card only-kojin" hidden>
     <div class="field">
-      <label class="f" for="date">開催日<span class="req">必須</span></label>
-      <input type="date" id="date" name="date">
+      <div class="f-title" id="k-pat-t">どなたのご様子ですか</div>
+      <div class="pills" id="k-pattern" role="group" aria-labelledby="k-pat-t">
+        <button type="button" data-v="new">新規の方<small>体験・利用開始</small></button>
+        <button type="button" data-v="old">既存の利用者様<small>ご家族・会議など</small></button>
+      </div>
+    </div>
+    <div class="field" id="k-span-field">
+      <div class="f-title" id="k-span-t">題名</div>
+      <div class="pills" id="k-span" role="group" aria-labelledby="k-span-t">
+        <button type="button" data-v="day">〇〇様の1日<small>その日だけ</small></button>
+        <button type="button" data-v="recent">最近のご様子<small>何日分かの写真</small></button>
+      </div>
     </div>
     <div class="field">
+      <label class="f" for="kName">お名前<span class="req">必須（「様」は自動で付きます）</span></label>
+      <input type="text" id="kName" name="kName" maxlength="20" autocomplete="off" placeholder="例）上沢 花子">
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="field">
+      <label class="f" for="date"><span class="lbl-date">開催日</span><span class="req">必須</span></label>
+      <input type="date" id="date" name="date">
+    </div>
+    <div class="field" id="k-to-field" hidden>
+      <label class="f" for="dateTo">いつまで<span class="req">必須</span></label>
+      <input type="date" id="dateTo" name="dateTo">
+    </div>
+    <div class="field not-kojin">
       <label class="f" for="title"><span class="lbl-title">タイトル</span><span class="req">必須</span></label>
       <input type="text" id="title" name="title" maxlength="40" placeholder="例）来年はひつじ年♡干支飾り作りイベント">
       <div class="hint only-houkoku" hidden>チラシでは後ろに「イベントを開催しました」と付きます</div>
@@ -225,7 +265,12 @@
   </section>
 
   <section class="card">
-    <label class="f">写真とコメント<span class="req">写真は4枠とも必須・1枠に2枚まで</span></label>
+    <label class="f"><span class="lbl-photos">写真とコメント</span><span class="req lbl-photos-req">写真は4枠とも必須・1枠に2枚まで</span></label>
+    <div class="pills only-kojin" id="k-count" role="group" aria-label="写真の枚数" style="margin-bottom:10px" hidden>
+      <button type="button" data-v="4">4枚<small>1ページ</small></button>
+      <button type="button" data-v="6">6枚<small>2ページ</small></button>
+      <button type="button" data-v="8">8枚<small>2ページ</small></button>
+    </div>
     <div class="hint" style="margin:-2px 0 8px">パソコンでは、写真を何枚かまとめてここへドラッグすると、空いている枠に順に入ります</div>
     <div class="photos" id="photos"></div>
   </section>
@@ -255,6 +300,26 @@
     <label class="f" for="reportBody">ご様子報告<span class="req">必須</span></label>
     <textarea id="reportBody" name="reportBody" rows="5" placeholder="例）本日は天然石の細石を使い、オルゴナイト作りイベントを開催しました。…"></textarea>
     <div class="hint">4行ほどが目安です</div>
+  </section>
+
+  <section class="card only-kojin" hidden>
+    <div class="field">
+      <div class="f-title" id="k-greet-t">あいさつの定型文</div>
+      <div class="pills" id="k-greet" role="group" aria-labelledby="k-greet-t"></div>
+    </div>
+    <div class="field">
+      <label class="f" for="kTop">始めのあいさつ（直せます）</label>
+      <textarea id="kTop" name="kTop" rows="2" maxlength="80"></textarea>
+    </div>
+    <div class="field">
+      <label class="f" for="kBody">ご様子<span class="req">必須</span></label>
+      <textarea id="kBody" name="kBody" rows="6" placeholder="例）はじめは少し緊張されたご様子でしたが、お隣の方とお話しされるうちに、笑顔がたくさん見られました。…"></textarea>
+      <div class="hint">写真4枚なら3〜5行、8枚なら8行ほどが目安です</div>
+    </div>
+    <div class="field">
+      <label class="f" for="kEnd">結びのあいさつ（直せます）</label>
+      <textarea id="kEnd" name="kEnd" rows="2" maxlength="80"></textarea>
+    </div>
   </section>
 
   <section class="card">
@@ -326,7 +391,7 @@
   // 画面を開いたとき・裏から戻ったとき・10分ごと・送る直前に、公開している版（version.json）と比べ、
   // 新しければ読み込み直す。入力は下書きに残っているので消えない。
   // APP_VERSION は、GitHub Pages に置くとき deploy_pages.py が版の番号に置き換える（'dev' のままなら確かめない）
-  var APP_VERSION = 'cc459d8087';
+  var APP_VERSION = '497940f987';
   var VQ = APP_VERSION === 'dev' ? '' : '?v=' + APP_VERSION;   // 部品も版ごとに別の名前で取り寄せる（古い部品が残らない）
   var newer = '', loadingPhotos = 0, lastSave = null, noteTimer = 0, upgraded = false;
   var checking = false;   // 送るだけ・仕上げへ・PDF にして保存 を押して、版を確かめている間（送っている途中と同じ扱い）
@@ -402,19 +467,38 @@
     verNote(after === 'send' ? '新しい版にしました。もう一度「送るだけ」を押してください'
       : after === 'pdf' ? '新しい版にしました。もう一度「PDF にして保存」を押してください' : '新しい版にしました');
   }
-  var TEXT_IDS = ['date', 'title', 'time', 'fee', 'messageExtra', 'reportBody', 'author'];
+  var TEXT_IDS = ['date', 'title', 'time', 'fee', 'messageExtra', 'reportBody', 'author', 'dateTo', 'kName', 'kTop', 'kBody', 'kEnd'];
   var CAP_PH = {
     annai: ['例）可愛いひつじをお作り下さいね♡', '例）イメージです', '例）毛糸で作ります', '例）飾って下さいね☆彡'],
     houkoku: ['例）皆さま天然石選びに夢中です', '例）見せ合いっこ中(^-^)☆', '例）仕上がりはいかがでしたか？', '例）素敵なオルゴナイトが完成！']
   };
+  // 個人の様子のあいさつ（始めと結びだけ。当日の様子は、実際と違うことを書かないよう自由記入）
+  var GREETS = {
+    'new': [
+      { id: 'taiken', label: '体験', top: '本日は体験のご利用をいただき、ありがとうございました。', end: 'またお会いできる日を楽しみにしております。' },
+      { id: 'start', label: '利用開始', top: 'ご利用を始めていただき、ありがとうございます。', end: 'これからも安心して過ごしていただけるよう努めてまいります。' }
+    ],
+    old: [
+      { id: 'kazoku', label: 'ご家族へ', top: 'いつもご利用いただき、ありがとうございます。', end: 'ご自宅でのご様子も、ぜひお聞かせください。' },
+      { id: 'cm', label: 'ケアマネさんへ', top: 'いつもお世話になっております。', end: 'お気づきの点がございましたら、お知らせください。' },
+      { id: 'kaigi', label: '担当者会議', top: '最近のご様子をご報告いたします。', end: '今後ともよろしくお願いいたします。' }
+    ]
+  };
+  var SLOTS = 8;              // 写真の枠は8つ作っておき、案内・報告は4つ、個人の様子は選んだ枚数だけ見せる
+  var KOJIN_KEEP_DAYS = 14;   // 個人の様子は、お名前と写真が入るので、送って14日たったら端末から消す
+  function newK() { return { pattern: 'new', greet: 'taiken', span: 'day', n: 4 }; }
   // slots の写真は、いつも明るさとスタンプを焼き込んだあとのもの（送る・PDF にする・見せるのは、これだけ）。
   // 元の写真は origs に { src, stamps, bright } で分けて持ち、この端末の下書きにだけ残す（直し直すときに使う）。
   // 明るさもスタンプも触っていない写真は null。bright が無い下書き（12/15 より前）は 0 とみなす
-  function noCrops() { return [[null, null], [null, null], [null, null], [null, null]]; }
+  function range(n) { var a = []; for (var i = 0; i < n; i++) a.push(i); return a; }
+  function noCrops() { return range(SLOTS).map(function () { return [null, null]; }); }
+  function slotN() { return state.type === 'kojin' ? state.k.n : 4; }
+  function perSlot() { return state.type === 'kojin' ? 1 : 2; }   // 1枠に入る写真の数
   // draftId: チラシ1枚の番号（送り直しても同じ）／submissionId: 送信1回の番号（中身を直すたびに新しくする）
   // sentAt: 送った日時（まだなら 0）／dirty: 送ったあとに直したか／rev: 直した回数
+  // k: 個人の様子の選択（pattern＝new 新規／old 既存、greet＝あいさつ、span＝day 1日／recent 最近のご様子、n＝写真の枚数）
   // kind: 案内の見出し。event＝イベントのご案内／nairan＝イベント内覧会のご案内（報告では使わない）
-  var state = { type: 'annai', kind: 'event', slots: [[], [], [], []], origs: noCrops(), crops: noCrops(), submissionId: newId(), sending: false,
+  var state = { type: 'annai', kind: 'event', k: newK(), slots: range(SLOTS).map(function () { return []; }), origs: noCrops(), crops: noCrops(), submissionId: newId(), sending: false,
                 draftId: newId(), createdAt: Date.now(), updatedAt: 0, sentAt: 0, dirty: false, rev: 0, stored: false };
   var annai = { items: null, loading: false, error: false, all: false };   // 報告の「案内から選ぶ」
   var $ = function (id) { return document.getElementById(id); };
@@ -426,17 +510,18 @@
 
   // ---------- 写真の枠 ----------
   var photosEl = $('photos');
-  for (var i = 0; i < 4; i++) photosEl.appendChild(makeSlot(i));
+  for (var i = 0; i < SLOTS; i++) photosEl.appendChild(makeSlot(i));
 
   function makeSlot(i) {
     var el = document.createElement('div');
     el.className = 'slot';
     el.innerHTML =
-      '<div class="num">写真' + '①②③④'[i] + '</div>' +
+      '<div class="num">写真' + '①②③④⑤⑥⑦⑧'[i] + '</div>' +
       '<div class="pick" tabindex="0" role="button" aria-label="写真' + (i + 1) + 'を選ぶ"><span>＋ 写真を選ぶ<small class="dd">（ここにドラッグでも可）</small></span></div>' +
       '<div class="slot-btns" hidden><button type="button" class="b-add">＋2枚目</button><button type="button" class="b-redo">選び直す</button></div>' +
       '<input type="file" accept="image/*" multiple>' +
-      '<input type="text" class="cap" id="cap' + i + '" maxlength="30" style="margin-top:8px">';
+      '<div class="cap-row"><input type="time" id="markT' + i + '" aria-label="写真' + (i + 1) + 'の時刻（無くてもよい）" hidden><input type="date" id="markD' + i + '" aria-label="写真' + (i + 1) + 'の日付（無くてもよい）" hidden>' +
+      '<input type="text" class="cap" id="cap' + i + '" aria-label="写真' + (i + 1) + 'のコメント" maxlength="30"></div>';
     var pick = el.querySelector('.pick'), file = el.querySelector('input[type=file]');
     var addMode = false;
     pick.addEventListener('click', function (e) {
@@ -453,7 +538,7 @@
     el.addEventListener('dragover', function (e) { e.preventDefault(); e.stopPropagation(); pick.classList.add('dragover'); });
     el.addEventListener('dragleave', function () { pick.classList.remove('dragover'); });
     el.addEventListener('drop', function (e) { e.preventDefault(); e.stopPropagation(); pick.classList.remove('dragover'); takeFiles(i, e.dataTransfer.files, false); });
-    el.querySelector('.cap').addEventListener('input', function () { saveDraft(); });
+    Array.prototype.forEach.call(el.querySelectorAll('.cap-row input'), function (e) { e.addEventListener('input', function () { saveDraft(); }); });
     return el;
   }
 
@@ -462,15 +547,15 @@
   }
   // まとめて何枚か来たら、空いている枠に1枚ずつ順に入れる（start の枠から。start の枠は埋まっていても入れ替える）
   function distribute(start, files) {
-    var order = [];
-    for (var k = 0; k < 4; k++) { var j = (start + k) % 4; if (j === start || state.slots[j].length === 0) order.push(j); }
+    var order = [], n4 = slotN();
+    for (var k = 0; k < n4; k++) { var j = (start + k) % n4; if (j === start || state.slots[j].length === 0) order.push(j); }
     files.slice(0, order.length).forEach(function (f, n) { takeFiles(order[n], [f], false); });
     if (files.length > order.length) showErr('写真が多すぎます。入りきらなかった ' + (files.length - order.length) + ' 枚は入れていません。');
   }
   function takeFiles(i, fileList, add) {
     var files = imagesOf(fileList);
     if (!files.length) return;
-    if (files.length > 2 && !add) return distribute(i, files);
+    if (files.length > perSlot() && !add) return distribute(i, files);
     var base = add ? state.slots[i].slice(0, 1) : [];
     files = files.slice(0, 2 - base.length);
     var pick = photosEl.children[i].querySelector('.pick');
@@ -496,6 +581,7 @@
 
   // ×を押した写真だけ消す（2枚なら1枚に、1枚なら空に戻る）
   function removePhoto(i, k) {
+    if (perSlot() === 1) state.slots[i] = state.slots[i].slice(0, 1);   // 見えていない2枚目が出てこないように
     state.slots[i] = state.slots[i].filter(function (_, n) { return n !== k; });
     state.crops[i] = state.crops[i].filter(function (_, n) { return n !== k; }).concat([null]);
     state.origs[i] = state.origs[i].filter(function (_, n) { return n !== k; }).concat([null]);
@@ -504,7 +590,7 @@
   }
 
   function drawSlot(i) {
-    var el = photosEl.children[i], pick = el.querySelector('.pick'), imgs = state.slots[i];
+    var el = photosEl.children[i], pick = el.querySelector('.pick'), imgs = state.slots[i].slice(0, perSlot());
     pick.classList.toggle('has', imgs.length > 0);
     pick.classList.toggle('two', imgs.length === 2);
     pick.innerHTML = imgs.length ? imgs.map(function (u, k) {
@@ -512,7 +598,7 @@
         '<button type="button" class="mask" data-k="' + k + '">' + (state.origs[i][k] ? '✓ ' : '') + '明るさ・<wbr>顔隠し</button></div>';
     }).join('') : '<span>＋ 写真を選ぶ<small class="dd">（ここにドラッグでも可）</small></span>';
     el.querySelector('.slot-btns').hidden = imgs.length === 0;
-    el.querySelector('.b-add').hidden = imgs.length !== 1;
+    el.querySelector('.b-add').hidden = imgs.length !== 1 || perSlot() === 1;
   }
 
   // 長辺 MAX_EDGE に縮めて JPEG の dataURL にする（向きは写真の情報どおりに直す）
@@ -547,8 +633,8 @@
     e.preventDefault();
     var files = imagesOf(e.dataTransfer && e.dataTransfer.files);
     if (!files.length) return;
-    var first = 0; while (first < 4 && state.slots[first].length) first++;
-    if (first === 4) { showErr('4枠とも写真が入っています。入れ替えるときは、その枠の上に落としてください。'); return; }
+    var first = 0; while (first < slotN() && state.slots[first].length) first++;
+    if (first === slotN()) { showErr('どの枠にも写真が入っています。入れ替えるときは、その枠の上に落としてください。'); return; }
     distribute(first, files);
   });
 
@@ -852,10 +938,87 @@
     });
     Array.prototype.forEach.call(document.querySelectorAll('.only-annai'), function (e) { e.hidden = t !== 'annai'; });
     Array.prototype.forEach.call(document.querySelectorAll('.only-houkoku'), function (e) { e.hidden = t !== 'houkoku'; });
+    Array.prototype.forEach.call(document.querySelectorAll('.only-kojin'), function (e) { e.hidden = t !== 'kojin'; });
+    Array.prototype.forEach.call(document.querySelectorAll('.not-kojin'), function (e) { e.hidden = t === 'kojin'; });
+    document.querySelector('.lbl-photos').textContent = t === 'kojin' ? '写真' : '写真とコメント';
+    $('again').textContent = t === 'kojin' ? '続けて別の方を入力' : '続けて別のイベントを入力';
+    $('fix').textContent = t === 'kojin' ? 'この様子報告を直す' : 'このチラシを直す';
+    for (var j = 0; j < SLOTS; j++) drawSlot(j);   // 個人の様子は1枠に1枚なので、描き直す
+    drawK();
+    if (t === 'kojin') kojinFont();
     document.querySelector('.lbl-title').textContent = t === 'annai' ? 'タイトル' : 'イベント名';
     $('title').placeholder = t === 'annai' ? '例）来年はひつじ年♡干支飾り作りイベント' : '例）しあわせを呼ぶ「オルゴナイト作り」';
-    for (var i = 0; i < 4; i++) $('cap' + i).placeholder = CAP_PH[t][i];
+    for (var i = 0; i < SLOTS; i++) $('cap' + i).placeholder = t === 'kojin' ? 'ひとこと（無くてもOK）' : CAP_PH[t][i] || '';
     if (t === 'houkoku') loadAnnai();
+  }
+
+  // ---------- 利用者さま個人の様子（2026-12-15）----------
+  function drawK() {
+    var k = state.k, kojin = state.type === 'kojin', recent = kojin && k.span === 'recent';
+    function press(id, v) { Array.prototype.forEach.call($(id).children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === String(v))); }); }
+    if ($('k-greet').getAttribute('data-for') !== k.pattern) {
+      $('k-greet').setAttribute('data-for', k.pattern); $('k-greet').textContent = '';
+      GREETS[k.pattern].forEach(function (g) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.textContent = g.label; b.setAttribute('data-v', g.id);
+        b.addEventListener('click', function () { if (g.id !== state.k.greet && !busy() && setGreet(g.id)) saveDraft(); });
+        $('k-greet').appendChild(b);
+      });
+    }
+    press('k-pattern', k.pattern); press('k-span', k.span); press('k-greet', k.greet); press('k-count', k.n);
+    $('k-span-field').hidden = k.pattern !== 'old';
+    $('k-to-field').hidden = !recent;
+    document.querySelector('.lbl-date').textContent = !kojin ? '開催日' : recent ? 'いつから' : '日付';
+    document.querySelector('.lbl-photos-req').textContent = kojin ? k.n + '枚とも必須' : '写真は4枠とも必須・1枠に2枚まで';
+    for (var i = 0; i < SLOTS; i++) {
+      photosEl.children[i].hidden = i >= slotN();
+      $('markT' + i).hidden = !kojin || recent; $('markD' + i).hidden = !recent;
+    }
+  }
+  function greetOf(id) { return GREETS['new'].concat(GREETS.old).filter(function (g) { return g.id === id; })[0]; }
+  // あいさつを入れ替える。自分で直した文があるときは、入れ替えてよいかを聞く
+  function setGreet(id) {
+    var now = greetOf(state.k.greet), g = greetOf(id);
+    var mine = ($('kTop').value.trim() && $('kTop').value !== now.top) || ($('kEnd').value.trim() && $('kEnd').value !== now.end);
+    if (mine && !window.confirm('直したあいさつを、定型文に入れ替えてもいいですか？')) return false;
+    state.k.greet = id; $('kTop').value = g.top; $('kEnd').value = g.end;
+    if (id === 'kaigi') state.k.span = 'recent';   // 担当者会議は「最近のご様子」から始める（題名のボタンで戻せる）
+    drawK();
+    return true;
+  }
+  function pills(id, fn) {
+    Array.prototype.forEach.call($(id).children, function (b) {
+      b.addEventListener('click', function () { if (b.getAttribute('aria-pressed') !== 'true' && !busy() && fn(b.getAttribute('data-v')) !== false) { drawK(); saveDraft(); } });
+    });
+  }
+  pills('k-pattern', function (v) {
+    if (!setGreet(GREETS[v][0].id)) return false;
+    state.k.pattern = v;
+    if (v === 'new') state.k.span = 'day';
+  });
+  pills('k-span', function (v) { state.k.span = v; });
+  pills('k-count', function (v) { state.k.n = +v; });
+  // 写真に付ける時刻（9:30）か日付（12/8）。入れていなければ空
+  function markOf(i) {
+    var recent = state.k.span === 'recent';
+    var m = recent ? /^\d{4}-(\d{2})-(\d{2})$/.exec($('markD' + i).value) : /^(\d{2}):(\d{2})/.exec($('markT' + i).value);
+    return !m ? '' : recent ? (+m[1]) + '/' + (+m[2]) : (+m[1]) + ':' + m[2];
+  }
+  // お名前と見出しの書体は、個人の様子を選んだときだけ取り寄せる
+  function kojinFont() {
+    if ($('kojin-font')) return;
+    var l = document.createElement('link'); l.id = 'kojin-font'; l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&display=block';
+    document.head.appendChild(l);
+  }
+  // チラシの書体がそろうのを待つ（個人の様子の書体は、取り寄せられなくても4秒で進む）
+  function fontsReady(root) {
+    if (!document.fonts) return Promise.resolve();
+    if (state.type !== 'kojin') return document.fonts.ready;
+    kojinFont();
+    var late = new Promise(function (r) { setTimeout(r, 4000); }), l = $('kojin-font');
+    var css = l.sheet ? Promise.resolve() : new Promise(function (r) { l.addEventListener('load', r); l.addEventListener('error', r); });
+    return Promise.race([late, css.then(function () { return document.fonts.load('700 31px "Kaisei Decol"', root.textContent); }).then(function () { return document.fonts.ready; }, function () {})]);
   }
 
   // ---------- 報告: 案内から選ぶ（送ってある案内の開催日とタイトルを使い回す）----------
@@ -960,14 +1123,14 @@
   }
 
   function record() {
-    var d = { id: state.draftId, type: state.type, kind: state.kind, text: {}, caps: [], crops: JSON.parse(JSON.stringify(state.crops)), photoCount: 0,
+    var d = { id: state.draftId, type: state.type, kind: state.kind, k: JSON.parse(JSON.stringify(state.k)), marks: range(SLOTS).map(function (i) { return [$('markT' + i).value, $('markD' + i).value]; }), text: {}, caps: [], crops: JSON.parse(JSON.stringify(state.crops)), photoCount: 0,
               createdAt: state.createdAt, updatedAt: state.updatedAt, sentAt: state.sentAt, dirty: state.dirty };
     TEXT_IDS.forEach(function (id) { d.text[id] = $(id).value; });
-    for (var i = 0; i < 4; i++) { d.caps.push($('cap' + i).value); d.photoCount += state.slots[i].length; }
+    for (var i = 0; i < SLOTS; i++) { d.caps.push($('cap' + i).value); d.photoCount += state.slots[i].length; }
     return d;
   }
   function isBlank(d) {
-    return !d.photoCount && !['date', 'title', 'messageExtra', 'reportBody'].some(function (k) { return (d.text[k] || '').trim(); }) &&
+    return !d.photoCount && !['date', 'title', 'messageExtra', 'reportBody', 'kName', 'kBody'].some(function (k) { return (d.text[k] || '').trim(); }) &&
            !d.caps.some(function (c) { return (c || '').trim(); });
   }
   // 中身を直したら呼ぶ。withPhotos は写真を入れ替えたとき
@@ -999,7 +1162,10 @@
     var d = new Date(ms), p = function (n) { return ('0' + n).slice(-2); };
     return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + p(d.getMinutes());
   }
-  function draftName(d) { return (d.text.date ? dateLabel(d.text.date) + ' ' : '') + ((d.text.title || '').trim() || '（タイトルなし）'); }
+  function draftName(d) {
+    var name = (d.text.kName || '').trim();
+    return (d.text.date ? dateLabel(d.text.date) + ' ' : '') + (d.type === 'kojin' ? (name ? name + ' 様' : '（お名前なし）') : (d.text.title || '').trim() || '（タイトルなし）');
+  }
   function drawDrafts() {
     var list = $('draft-list'), more = $('draft-more');
     function span(cls, s) { var e = document.createElement('span'); e.className = cls; e.textContent = s; return e; }
@@ -1011,7 +1177,7 @@
     drafts.slice(0, draftsAll ? drafts.length : DRAFT_FIRST).forEach(function (d) {
       var row = document.createElement('div'), info = span('info', ''), sub = span('sub', ''), name = draftName(d);
       row.className = 'draft';
-      sub.appendChild(span('tag ' + d.type, d.type !== 'annai' ? '報告' : d.kind === 'nairan' ? '内覧会' : '案内'));
+      sub.appendChild(span('tag ' + d.type, d.type === 'kojin' ? '個人' : d.type !== 'annai' ? '報告' : d.kind === 'nairan' ? '内覧会' : '案内'));
       sub.appendChild(span('st' + (d.sentAt && !d.dirty ? ' sent' : ''), d.sentAt ? (d.dirty ? '送信済み・直しかけ' : '送信済み') : '書きかけ'));
       sub.appendChild(document.createTextNode('　' + when(d.updatedAt)));
       info.appendChild(span('ttl', name)); info.appendChild(sub);
@@ -1032,11 +1198,18 @@
     var slots = p && p.slots, origs = p && p.origs;
     state.draftId = d.id; state.createdAt = d.createdAt; state.updatedAt = d.updatedAt; state.sentAt = d.sentAt || 0; state.dirty = !!d.dirty;
     state.stored = !!d.stored; state.rev++; state.submissionId = newId();
-    state.slots = [0, 1, 2, 3].map(function (i) { return ((slots || [])[i] || []).slice(); });
-    state.crops = d.crops ? JSON.parse(JSON.stringify(d.crops)) : noCrops();
-    state.origs = origs ? JSON.parse(JSON.stringify(origs)) : noCrops();
+    // 12/15 より前の下書きは、枠が4つで、個人の様子の選択が無い
+    state.slots = range(SLOTS).map(function (i) { return ((slots || [])[i] || []).slice(); });
+    state.crops = noCrops().map(function (x, i) { return d.crops && d.crops[i] ? JSON.parse(JSON.stringify(d.crops[i])) : x; });
+    state.origs = noCrops().map(function (x, i) { return origs && origs[i] ? JSON.parse(JSON.stringify(origs[i])) : x; });
+    state.k = d.k ? JSON.parse(JSON.stringify(d.k)) : newK();
     TEXT_IDS.forEach(function (id) { if (d.text[id] != null) $(id).value = d.text[id]; });
-    for (var i = 0; i < 4; i++) { $('cap' + i).value = d.caps[i] || ''; drawSlot(i); }
+    ['dateTo', 'kName', 'kBody'].forEach(function (id) { if (d.text[id] == null) $(id).value = ''; });
+    if (d.text.kTop == null) { $('kTop').value = greetOf(state.k.greet).top; $('kEnd').value = greetOf(state.k.greet).end; }
+    for (var i = 0; i < SLOTS; i++) {   // 写真は、下の setType で描く
+      $('cap' + i).value = d.caps[i] || '';
+      var mk = (d.marks || [])[i] || []; $('markT' + i).value = mk[0] || ''; $('markD' + i).value = mk[1] || '';
+    }
     Array.prototype.forEach.call(document.querySelectorAll('.err-field'), clearErr);
     showErr(''); draftErr('');
     setType(d.type);
@@ -1084,10 +1257,17 @@
     var old = null, cur = '', from = state.rev, after = '';
     try { after = sessionStorage.getItem(KEY + '_after') || ''; sessionStorage.removeItem(KEY + '_after'); } catch (e) {}
     try { $('author').value = localStorage.getItem(KEY + '_author') || ''; cur = localStorage.getItem(KEY + '_cur') || ''; } catch (e) {}
+    $('kTop').value = greetOf('taiken').top; $('kEnd').value = greetOf('taiken').end;
     setType('annai');
     dbRun('readonly', function (ds) { return ds.getAll(); }).then(function (all) {
       // 読んでいる間に打ち始めていたら、その分（drafts にもう入っている）を残す
       var have = {}; drafts.forEach(function (x) { have[x.id] = 1; });
+      // 送って14日たった個人の様子は、お名前と写真が入っているので、この端末から消す（書きかけ・直しかけは残す）
+      var gone = (all || []).filter(function (x) { return x.type === 'kojin' && x.sentAt && !x.dirty && Date.now() - x.sentAt > KOJIN_KEEP_DAYS * 864e5; });
+      if (gone.length) {
+        gone.forEach(function (x) { have[x.id] = 1; if (cur === x.id) cur = ''; });
+        dbRun('readwrite', function (ds, ps) { gone.forEach(function (x) { ds.delete(x.id); ps.delete(x.id); }); }).catch(function (e) { console.warn('古い下書きを消せませんでした', e); });
+      }
       drafts = drafts.concat((all || []).filter(function (x) { return !have[x.id]; }));
       drawDrafts();
       if (state.rev !== from) return;
@@ -1117,14 +1297,19 @@
   function check() {
     var miss = [], first = null;
     function need(ok, el, name) { if (!ok) { miss.push(name); markErr(el); first = first || el; } else clearErr(el); }
-    need(/^\d{4}-\d{2}-\d{2}$/.test($('date').value), $('date'), '開催日');
-    need($('title').value.trim(), $('title'), state.type === 'annai' ? 'タイトル' : 'イベント名');
-    for (var i = 0; i < 4; i++) {
+    var kojin = state.type === 'kojin', recent = kojin && state.k.span === 'recent', isDate = /^\d{4}-\d{2}-\d{2}$/;
+    if (kojin) need($('kName').value.trim(), $('kName'), 'お名前');
+    need(isDate.test($('date').value), $('date'), kojin ? (recent ? 'いつから' : '日付') : '開催日');
+    if (recent) need(isDate.test($('dateTo').value) && $('dateTo').value >= $('date').value, $('dateTo'), $('dateTo').value ? 'いつまで（「いつから」より後の日にしてください）' : 'いつまで');
+    if (!kojin) need($('title').value.trim(), $('title'), state.type === 'annai' ? 'タイトル' : 'イベント名');
+    for (var i = 0; i < slotN(); i++) {
       need(state.slots[i].length > 0, photosEl.children[i].querySelector('.pick'), '写真' + (i + 1));
     }
     if (state.type === 'annai') {
       need($('time').value.trim(), $('time'), '時間');
       need($('fee').value.trim(), $('fee'), '参加費');
+    } else if (kojin) {
+      need($('kBody').value.trim(), $('kBody'), 'ご様子');
     } else {
       need($('reportBody').value.trim(), $('reportBody'), 'ご様子報告');
     }
@@ -1132,6 +1317,7 @@
   }
   // コメントのない写真があれば、このままでいいかを聞く（2026-12-08 社長）。「キャンセル」なら、空いているコメント欄へ
   function capsOk() {
+    if (state.type === 'kojin') return true;   // 個人の様子は、ひとことが無くてよい
     var empty = [0, 1, 2, 3].filter(function (i) { return !$('cap' + i).value.trim(); });
     if (!empty.length) return true;
     var names = empty.map(function (i) { return '写真' + (i + 1); }).join('、');
@@ -1160,8 +1346,14 @@
     // 送るだけでも、写真の位置はおまかせ（顔が残る位置）で PDF まで作って一緒に送る。
     // PDF が作れなかったときは、データだけ送る（こちらで PDF にする）。
     autoPdf().then(function (pdf) {
+      if (pdf && pdf.tooLong) return true;
       if (pdf) payload.pdf = toBase64(pdf);
-    }, function () { /* PDF が作れなくても、データは送る */ }).then(function () {
+    }, function () { /* PDF が作れなくても、データは送る */ }).then(function (stop) {
+      if (stop) {   // 文が長すぎて下が切れるときは、送らずに直してもらう
+        state.sending = false; btn.disabled = false; btn.textContent = '送るだけ';
+        showErr(TOO_LONG); markErr($('kBody')); $('kBody').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
       btn.textContent = '送信中…（閉じずにお待ちください）';
       sendPayload(payload, sentOk, sentNg);
     });
@@ -1180,6 +1372,8 @@
     }
   }
 
+  var TOO_LONG = 'ご様子の文が長くて、紙に入りきりません。短くしてください。';
+  function tooLong(warns) { return state.type === 'kojin' && warns.join().indexOf('文が長くて') >= 0; }
   // 画面には出さずにチラシを組み立てて PDF（バイト列）にする。部品が無い・失敗したときは null
   function autoPdf() {
     if (!FLYER_OK || !window.modernScreenshot || !cfgPromise) return Promise.resolve(null);
@@ -1188,20 +1382,17 @@
     document.body.appendChild(holder);
     function done(x) { if (holder.parentNode) holder.parentNode.removeChild(holder); return x; }
     return cfgPromise.then(function (cfg) {
-      var page = FlyerBuild(holder, flyerData(), { cfg: cfg, assetBase: 'assets/', assetQuery: VQ, photoUrl: function (f, i, k) { return state.slots[i][k]; } });
+      FlyerBuild(holder, flyerData(), { cfg: cfg, assetBase: 'assets/', assetQuery: VQ, photoUrl: function (f, i, k) { return state.slots[i][k]; } });
       var imgs = Array.prototype.slice.call(holder.querySelectorAll('img'));
       return Promise.all(imgs.map(function (im) {
         return im.complete ? 0 : new Promise(function (r) { im.addEventListener('load', r); im.addEventListener('error', r); });
-      })).then(function () { return document.fonts ? document.fonts.ready : 0; }).then(function () {
+      })).then(function () { return fontsReady(holder); }).then(function () {
         // おまかせの切り方は写真を読み込んだときに決まる。読み込み済みだった写真にも当てる
         imgs.forEach(function (im) {
           var pic = im.closest('.pic');   // ロゴやイラストは写真ではないので飛ばす
           if (pic) FlyerPlace(pic);
         });
-        FlyerFit(holder);
-        return embedFonts(page);
-      }).then(function (css) { return capture(page, css); }).then(function (r) {
-        return r.blob.arrayBuffer().then(function (buf) { return jpegToPdf(new Uint8Array(buf), r.w, r.h); });
+        return tooLong(FlyerFit(holder)) ? { tooLong: true } : makePages(holder);
       });
     }).then(done, function (e) { done(); console.warn('PDF を作れませんでした', e); return null; });
   }
@@ -1225,7 +1416,14 @@
     }).then(ok).catch(ng);
   }
 
+  function kojinPart() { var k = state.k; return { pattern: k.pattern, greet: k.greet, span: k.span, top: $('kTop').value.trim(), body: $('kBody').value.trim(), end: $('kEnd').value.trim() }; }
   function makePayload() {
+    // 個人の様子は、使う分だけを送る（ほかの種類で打った文や、見えていない枠の写真は送らない）
+    if (state.type === 'kojin') return {
+      submissionId: state.submissionId, draftId: state.draftId, appVersion: APP_VERSION, type: 'kojin',
+      date: $('date').value, dateTo: state.k.span === 'recent' ? $('dateTo').value : '', title: $('kName').value.trim(), author: $('author').value.trim(), kojin: kojinPart(),
+      photos: range(slotN()).map(function (i) { return { images: state.slots[i].slice(0, 1), caption: $('cap' + i).value.trim(), mark: markOf(i), crops: state.crops[i].slice(0, 1) }; })
+    };
     return {
       submissionId: state.submissionId,
       draftId: state.draftId,
@@ -1255,6 +1453,11 @@
 
   function flyerData() {
     var v = $('date').value, m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v), lab = dateLabel(v), year = m ? (+m[1]) + '年' : '';
+    if (state.type === 'kojin') return {
+      version: 1, type: 'kojin', kojin: kojinPart(),
+      event: { date: v, dateTo: $('dateTo').value, dateLabelFull: year + lab, title: $('kName').value.trim() },
+      photos: range(slotN()).map(function (i) { return { files: ['p' + i], caption: $('cap' + i).value.trim(), mark: markOf(i), crops: state.crops[i] }; })
+    };
     return {
       version: 1, type: state.type, kind: state.type === 'annai' ? state.kind : null,
       event: { date: v, year: year, dateLabel: lab, dateLabelFull: year + lab,
@@ -1271,7 +1474,8 @@
   function fitScale() {
     var wrap = $('sheet-wrap'), s = wrap.clientWidth / 794;
     $('sheet').style.transform = 'scale(' + s + ')';
-    wrap.style.height = Math.round(1123 * s) + 'px';
+    wrap.classList.toggle('two', $('sheet').querySelectorAll('.page').length > 1);
+    wrap.style.height = Math.round(($('sheet').offsetHeight || 1123) * s) + 'px';
   }
   window.addEventListener('resize', function () { if (!$('edit-view').hidden) fitScale(); });
 
@@ -1295,8 +1499,9 @@
       var imgs = Array.prototype.slice.call(sheet.querySelectorAll('img'));
       return Promise.all(imgs.map(function (im) {
         return im.complete ? 0 : new Promise(function (r) { im.onload = im.onerror = r; });
-      })).then(function () { return document.fonts ? document.fonts.ready : 0; }).then(function () {
+      })).then(function () { return fontsReady(sheet); }).then(function () {
         var warns = FlyerFit(sheet);
+        fitScale();
         bindPics();
         if (warns.length) editErr('文字が多くて入りきらない所があります。入力に戻って短くしてください（' + warns.join('／') + '）');
       });
@@ -1392,8 +1597,19 @@
   });
   $('finish').addEventListener('click', function () { whenCurrent($('finish'), 'finish', function () { openEditor(); }); });
 
-  // JPEG 1枚を A4 の PDF にする（外の部品を使わずに、PDF の決まりどおりに組む）
-  function jpegToPdf(jpg, w, h) {
+  // root の中のページを順に撮って、1つの PDF にする（個人の様子は2ページのことがある）
+  function makePages(root) {
+    var pages = Array.prototype.slice.call(root.querySelectorAll('.page')), shots = [];
+    return embedFonts(pages).then(function (css) {
+      return pages.reduce(function (p, page) {
+        return p.then(function () { return capture(page, css); }).then(function (r) {
+          return r.blob.arrayBuffer().then(function (buf) { shots.push({ jpg: new Uint8Array(buf), w: r.w, h: r.h }); });
+        });
+      }, Promise.resolve());
+    }).then(function () { return jpegsToPdf(shots); });
+  }
+  // JPEG を1枚ずつ A4 の1ページにして、PDF にする（外の部品を使わずに、PDF の決まりどおりに組む）
+  function jpegsToPdf(shots) {
     var enc = new TextEncoder(), parts = [], offs = [], len = 0;
     function put(x) { var b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; }
     function obj(n, body, stream) {
@@ -1405,13 +1621,17 @@
     var W = 595.28, H = 841.89, content = enc.encode('q ' + W + ' 0 0 ' + H + ' 0 0 cm /Im0 Do Q');
     put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
     obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
-    obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-    obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>');
-    obj(4, '<< /Length ' + content.length + ' >>\n', content);
-    obj(5, '<< /Type /XObject /Subtype /Image /Width ' + w + ' /Height ' + h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>\n', jpg);
-    var xref = len, x = 'xref\n0 6\n0000000000 65535 f \n';
-    for (var n = 1; n <= 5; n++) x += ('000000000' + offs[n]).slice(-10) + ' 00000 n \n';
-    put(x + 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+    var last = 2 + shots.length * 3;
+    obj(2, '<< /Type /Pages /Kids [' + shots.map(function (_, i) { return (3 + i * 3) + ' 0 R'; }).join(' ') + '] /Count ' + shots.length + ' >>');
+    shots.forEach(function (s, i) {
+      var a = 3 + i * 3;
+      obj(a, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /XObject << /Im0 ' + (a + 2) + ' 0 R >> >> /Contents ' + (a + 1) + ' 0 R >>');
+      obj(a + 1, '<< /Length ' + content.length + ' >>\n', content);
+      obj(a + 2, '<< /Type /XObject /Subtype /Image /Width ' + s.w + ' /Height ' + s.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + s.jpg.length + ' >>\n', s.jpg);
+    });
+    var xref = len, x = 'xref\n0 ' + (last + 1) + '\n0000000000 65535 f \n';
+    for (var n = 1; n <= last; n++) x += ('000000000' + offs[n]).slice(-10) + ' 00000 n \n';
+    put(x + 'trailer\n<< /Size ' + (last + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
     var out = new Uint8Array(len), p = 0;
     parts.forEach(function (b) { out.set(b, p); p += b.length; });
     return out;
@@ -1425,11 +1645,11 @@
   // チラシで使っている文字だけの書体を Google Fonts から取り寄せて、ページの中に埋め込む。
   // 画像にする部品は外の書体のファイルを読めないので、こうしないと別の書体で描かれて並びが崩れる。
   var FONT_CSS = 'https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@700;900&family=BIZ+UDPGothic:wght@400;700&family=Barlow+Semi+Condensed:wght@800&display=block&text=';
-  function embedFonts(page) {
-    var chars = {};
-    (page.textContent + '0123456789（）()〒：:‐-ー～　 ').split('').forEach(function (c) { chars[c] = 1; });
+  function embedFonts(pages) {
+    var chars = {}, kojin = pages[0].classList.contains('t-kojin');
+    (pages.map(function (p) { return p.textContent; }).join('') + '0123456789（）()〒：:‐-ー～　 ').split('').forEach(function (c) { chars[c] = 1; });
     var text = Object.keys(chars).join('');
-    return fetch(FONT_CSS + encodeURIComponent(text)).then(function (r) {
+    return fetch((kojin ? FONT_CSS.replace('&display=', '&family=Kaisei+Decol:wght@700&display=') : FONT_CSS) + encodeURIComponent(text)).then(function (r) {
       if (!r.ok) throw new Error('書体 ' + r.status);
       return r.text();
     }).then(function (css) {
@@ -1451,16 +1671,16 @@
   // 原寸のチラシを画面の外に置いて撮る（画面では縮めて見せているので、そのまま撮ると粗くなる）
   function capture(page, fontCss) {
     var SCALE = 2.5;   // A4（794×1123 点）を 1985×2808 ピクセル＝約240dpi で描く
-    var inSheet = page.parentNode === $('sheet');
+    var inSheet = page.parentNode === $('sheet'), next = page.nextSibling;   // 撮ったあと、元の順番に戻す
     var shot = document.createElement('div');
     shot.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;';
     if (inSheet) { document.body.appendChild(shot); shot.appendChild(page); }
-    function putBack() { if (inSheet) { $('sheet').appendChild(page); if (shot.parentNode) shot.parentNode.removeChild(shot); } }
+    function putBack() { if (inSheet) { $('sheet').insertBefore(page, next); if (shot.parentNode) shot.parentNode.removeChild(shot); } }
     var opt = { scale: SCALE, width: 794, height: 1123, backgroundColor: '#ffffff' };
     if (fontCss) opt.font = { cssText: fontCss };
     return modernScreenshot.domToCanvas(page, opt).then(function (canvas) {
       putBack();
-      return new Promise(function (res) { canvas.toBlob(function (b) { res({ blob: b, w: canvas.width, h: canvas.height }); }, 'image/jpeg', 0.9); });
+      return new Promise(function (res) { canvas.toBlob(function (b) { var r = { blob: b, w: canvas.width, h: canvas.height }; canvas.width = canvas.height = 1; res(r); }, 'image/jpeg', 0.9); });
     }, function (e) { putBack(); throw e; });
   }
 
@@ -1468,16 +1688,12 @@
   function makePdf() {
     if (state.sending) return;
     if (!window.modernScreenshot) { editErr('PDF を作る部品を読み込めていません。電波の良い所で、ページを開き直してください。'); return; }
-    var btn = $('make-pdf'), page = $('sheet').querySelector('.page'), rev = state.rev;
-    state.sending = true; btn.disabled = true; btn.textContent = '書体を用意しています…';
+    if (tooLong(FlyerFit($('sheet')))) { editErr(TOO_LONG + '「← 入力に戻る」から直せます。'); return; }
+    var btn = $('make-pdf'), rev = state.rev;
+    state.sending = true; btn.disabled = true; btn.textContent = 'PDF を作っています…';
     editErr('');
     select(null);
-    embedFonts(page).then(function (css) {
-      btn.textContent = 'PDF を作っています…';
-      return capture(page, css);
-    }).then(function (r) {
-      return r.blob.arrayBuffer().then(function (buf) { return jpegToPdf(new Uint8Array(buf), r.w, r.h); });
-    }).then(function (pdf) {
+    makePages($('sheet')).then(function (pdf) {
       if (pdfUrl) URL.revokeObjectURL(pdfUrl);
       pdfUrl = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
       btn.textContent = '送っています…（閉じずにお待ちください）';

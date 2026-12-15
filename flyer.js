@@ -1,8 +1,8 @@
-/* イベントチラシ（案内・報告）を組み立てる共通のスクリプト。
+/* イベントチラシ（案内・報告）と、利用者さま個人の様子報告（kojin）を組み立てる共通のスクリプト。
  * こちらの PDF 作り（generator/render.py）と、Web で仕上げる画面（gas/index.html）の両方で使う。
  * 見た目は flyer.css。並びと中身だけをここで作る。デザインは 2026-12-07 の A2案（社長決定）。
  *
- *   FlyerBuild(root, data, opt) … root の中にチラシ1枚（.page）を作る
+ *   FlyerBuild(root, data, opt) … root の中にチラシ1枚（.page）を作る。個人の様子報告で写真が6枚・8枚のときは .page が2つになる
  *     data: data.json と同じ形
  *     opt.cfg: generator/config.json の中身（事業所の固定情報・決まった文）
  *     opt.photoUrl(file, slotIndex, k): 写真の URL を返す
@@ -166,8 +166,66 @@
     add(page, add(el('section', 'invite'), el('h2', null, tx.callHeading), el('p', 'lead', tx.contactLead), el('p', 'intro', tx.intro), bigNo('TEL', fx.tel)), footer(fx, opt));
   }
 
+  // ---- 利用者さま個人の様子報告（2026-12-15 社長「案2で決まり」）----
+  // 写真は 3対2 で縁だけ。4枚＝1ページ、6枚＝2枚＋4枚、8枚＝6枚＋2枚（詰め込んで写真を小さくしない）
+  var K_PAGES = { 4: [[4, 'k2']], 6: [[2, 'kbig'], [4, 'k2']], 8: [[6, 'k2'], [2, 'k2 klast']] };
+  var K_LINES = { 4: 6, 6: 8, 8: 11 };   // ご様子の罫線の数（文が短いときも、ここまでは引く）
+  function ymd(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? [+m[1], +m[2], +m[3]] : null; }
+  // 期間: 2026年12月1日～15日／2026年11月20日～12月15日／2026年12月20日～2027年1月5日
+  function rangeLabel(a, b) {
+    var x = ymd(a), y = ymd(b);
+    if (!x) return '';
+    var s = x[0] + '年' + x[1] + '月' + x[2] + '日';
+    if (!y || a === b) return s;
+    return s + '～' + (y[0] !== x[0] ? y[0] + '年' : '') + (y[0] !== x[0] || y[1] !== x[1] ? y[1] + '月' : '') + y[2] + '日';
+  }
+  function buildKojin(root, data, opt) {
+    var fx = opt.cfg.fixed, tx = opt.cfg.kojin, k = data.kojin || {}, ev = data.event, recent = k.span === 'recent';
+    var ph = data.photos || [], lay = K_PAGES[ph.length] || K_PAGES[4], what = recent ? tx.recent : tx.day;
+    var when = recent ? rangeLabel(ev.date, ev.dateTo) : (ev.dateLabelFull || ''), at = 0;
+    lay.forEach(function (L, n) {
+      var page = el('div', 'page t-kojin'), last = n === lay.length - 1, about = /klast/.test(L[1]), no = (n + 1) + '／' + lay.length;
+      page.lang = 'ja';
+      if (n === 0) {
+        add(page, add(el('header', 'k-head'),
+          add(el('div', 'k-r1'), el('span', 'k-tag', k.greet === 'taiken' ? tx.tagTaiken : tx.tag), art(opt, 'logo.png', 'k-logo')),
+          add(el('h1', 'k-name'), add(el('span'), txt(ev.title), el('small', null, '様の'), el('em', null, what))),
+          add(el('p', 'k-when'), el('b', null, when), txt(recent ? tx.recentLead : tx.dayLead))));
+      } else add(page, add(el('header', 'k-head2'), add(el('p', 'k-name'), el('span', null, ev.title + ' 様の' + what)), el('span', 'k-no', when + '　' + no)));
+      var grid = el('div', 'k-photos ' + L[1]);
+      ph.slice(at, at + L[0]).forEach(function (p, j) {
+        var i = at + j, pic = el('div', 'pic'), im = el('img');
+        pic.setAttribute('data-slot', i); pic.setAttribute('data-k', 0);
+        im.alt = ''; im.draggable = false;
+        pic._crop = (p.crops || [])[0] || null;
+        im.addEventListener('load', function () { place(pic); });
+        im.src = opt.photoUrl((p.files || [])[0], i, 0);
+        // キャプションと時刻は無くてもよい。無いときは何も出さない
+        add(grid, add(el('figure'), add(el('div', 'k-im'), add(pic, im)), p.caption || p.mark ? add(el('figcaption'), p.mark ? el('b', null, p.mark) : null, p.caption ? el('span', null, p.caption) : null) : null));
+      });
+      at += L[0];
+      add(page, grid);
+      if (!last) { add(page, el('p', 'k-next', (n + 2) + '枚目につづきます　' + no)); root.appendChild(page); return; }
+      var body = [k.top, k.body, k.end].map(function (s) { return String(s || '').trim(); }).filter(Boolean).join('\n');
+      add(page, add(el('section', 'k-letter' + (about ? ' wide' : '')), art(opt, 'z_clap.png', 'k-za'),
+        add(el('h2'), el('em', null, tx.letterHeading), el('span', null, tx.staff)), el('p', 'k-body', body)));
+      page.querySelector('.k-body').setAttribute('data-lines', K_LINES[ph.length] || 6);
+      if (about) {
+        var ul = el('ul');
+        tx.about.forEach(function (a) { add(ul, add(el('li'), el('b', null, a[0]), txt(a[1]))); });
+        add(page, add(el('section', 'k-about'), el('h2', null, tx.aboutHeading), ul));
+      }
+      add(page, add(el('footer', 'k-foot'),
+        add(el('div'), el('b', null, fx.nameFull), el('p', null, fx.zip + ' ' + fx.address), el('p', null, about ? '事業所番号 ' + fx.officeNo : tx.note)),
+        add(el('div', 'k-tel'), el('small', null, tx.contactLead), el('strong', null, fx.tel)), art(opt, 'qr.png', 'k-qr')));
+      root.appendChild(page);
+    });
+    return root.querySelector('.page');
+  }
+
   function FlyerBuild(root, data, opt) {
     root.innerHTML = '';
+    if (data.type === 'kojin') return buildKojin(root, data, opt);
     var page = el('div', 'page t-' + data.type);
     page.lang = 'ja';
     if (data.type === 'houkoku') buildHoukoku(page, data, opt); else buildAnnai(page, data, opt);
@@ -230,9 +288,36 @@
     if (gap > 10 * MM) p.style.maxHeight = Math.min(168 * MM, p.offsetHeight + gap - 6 * MM) + 'px';
   }
 
+  function over(page) { return page.scrollHeight > page.clientHeight + 1 || page.scrollWidth > page.clientWidth + 1; }
+  function fitKojin(root, warns) {
+    var pages = Array.prototype.slice.call(root.querySelectorAll('.t-kojin')), s, n;
+    // お名前: 1行に収める（31pt → 16pt。2ページ目は 16pt → 10pt）
+    Array.prototype.forEach.call(root.querySelectorAll('.k-name'), function (h) {
+      var big = h.tagName === 'H1', room = big ? h.clientWidth - 22 * MM : h.clientWidth;
+      for (s = big ? 31 : 16; s >= (big ? 16 : 10); s -= 0.5) { h.style.fontSize = px(s); if (h.firstChild.offsetWidth <= room) return; }
+      warns.push('お名前が長くて入りきりません');
+    });
+    var caps = Array.prototype.slice.call(root.querySelectorAll('figcaption'));
+    for (s = 12; s >= 8; s -= 0.5) { caps.forEach(function (c) { c.style.fontSize = px(s); }); if (!caps.some(wide)) break; }
+    caps.filter(wide).forEach(function (c) { warns.push('写真のキャプションが長くて入りきりません: ' + c.textContent.slice(0, 20) + '…'); });
+    // ご様子: ページに収まる大きさを探す（11.5pt → 8.5pt。8枚のときは 12.5pt から）。そのあと、空いている所まで罫線を足す
+    var e = root.querySelector('.k-body'), page = e.closest('.page'), top = e.parentNode.classList.contains('wide') ? 12.5 : 11.5, ok = false;
+    function size(v) { e.style.fontSize = px(v); e.style.setProperty('--lh', (v * 0.66) + 'mm'); }
+    e.style.setProperty('--lines', 1);
+    e.style.paddingRight = '2mm';   // PDF にするとき文字の幅がわずかに変わって1行増えても、はみ出さないように
+    for (s = top; s >= 8.5; s -= 0.25) { size(s); if (!over(page)) { ok = true; break; } }
+    e.style.paddingRight = '';
+    if (!ok) warns.push('ご様子の文が長くて入りきりません');
+    for (n = +e.getAttribute('data-lines'); n > 1; n--) { e.style.setProperty('--lines', n); if (!over(page)) break; }
+    Array.prototype.forEach.call(root.querySelectorAll('.pic'), function (pic) { place(pic); });
+    pages.forEach(function (p, i) { if (over(p) && (ok || p !== page)) warns.push((i + 1) + 'ページ目がはみ出しています'); });
+    return warns;
+  }
+
   function FlyerFit(root) {
     var warns = [], page = root.querySelector('.page');
     if (!page) return warns;
+    if (page.classList.contains('t-kojin')) return fitKojin(root, warns);
     page.querySelector('.photos').style.maxHeight = '';
     fitTitle(page.querySelector('.title'), warns);
     fitWhen(page.querySelector('.when'), warns);

@@ -144,3 +144,52 @@ body.print { margin: 0; width: 210mm; height: 297mm; -webkit-print-color-adjust:
 .page .intro { margin-top: 1.4mm; font-size: 12pt; line-height: 1.6; white-space: pre-line; }
 .page .invite strong { font-size: 30pt; line-height: 1; color: var(--main); }
 .page .invite strong small { margin-right: 1.5mm; font-size: 15pt; }
+
+/* ========== 利用者さま個人の様子報告（kojin。2026-12-15 社長「案2で決まり」） ==========
+ * 広い所は白。ポイントにだけ、ロゴのオレンジと緑をくっきり使う。写真は 3対2 で縁だけ。キャプションは枠の外で、無くてもよい */
+.page.t-kojin { --main: #C9530C; --green: #1F7350; --line: #DDD3C6; --sub: #6A5F55; --ten: none; --dis: "Kaisei Decol", "Yu Mincho", serif; padding: 0 11mm; font-size: 11pt; }
+.t-kojin > * { flex: none; }
+.t-kojin em { font-style: normal; }
+.t-kojin .k-r1 { display: flex; align-items: center; justify-content: space-between; height: 20mm; padding-top: 3mm; }
+.t-kojin .k-tag { padding: 1mm 4.5mm 1.1mm; border-radius: 1.2mm; background: var(--green); color: #fff; font-size: 12pt; font-weight: 700; line-height: 1.4; }
+.t-kojin .k-logo { width: 45mm; }
+.t-kojin .k-name { font-family: var(--dis); font-weight: 700; white-space: nowrap; letter-spacing: .03em; }
+.t-kojin .k-name span { display: inline-block; }
+.t-kojin h1.k-name { display: flex; align-items: center; height: 18.5mm; margin: 0 -11mm; padding: 0 11mm; background: var(--main); color: #fff; font-size: 31pt; line-height: 1; }
+.t-kojin .k-name small { margin: 0 .1em 0 .24em; font-size: .645em; } .t-kojin .k-name em { color: #FFE08A; }
+.t-kojin .k-when { margin-top: 2.2mm; font-size: 12pt; line-height: 1.4; color: var(--sub); white-space: nowrap; }
+.t-kojin .k-when b { margin-right: 4mm; font-size: 14pt; color: var(--ink); }
+.t-kojin .k-head2 { display: flex; align-items: center; height: 15mm; margin: 0 -11mm; padding: 0 11mm; background: var(--main); color: #fff; }
+.t-kojin .k-head2 .k-name { flex: 1 1 0; min-width: 0; font-size: 16pt; line-height: 1.3; }
+.t-kojin .k-no, .t-kojin .k-next { font-size: 10pt; white-space: nowrap; }
+.t-kojin .k-next { padding-bottom: 6mm; text-align: right; color: var(--sub); }
+
+.t-kojin .k-photos { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3.6mm 4mm; align-content: space-evenly; padding: 1.5mm 0; }
+.t-kojin .kbig { grid-template-columns: minmax(0, 1fr); } .t-kojin .kbig figure { width: 151mm; } .t-kojin .kbig figure:last-child { justify-self: end; }
+.t-kojin .k-im { padding: 1.8mm; border: .3mm solid #B9AA94; background: #fff; }
+.t-kojin .k-im .pic { aspect-ratio: 3 / 2; }
+.t-kojin figcaption { display: flex; align-items: center; justify-content: center; gap: .57em; padding-top: 1.4mm; font-size: 12pt; font-weight: 700; line-height: 1.35; white-space: nowrap; overflow: hidden; }
+.t-kojin figcaption b { padding: .3mm 2mm .4mm; border-radius: .8mm; background: var(--green); color: #fff; font-family: var(--num); font-size: 1.08em; font-weight: 800; line-height: 1.2; }
+
+.t-kojin .k-letter { position: relative; padding-left: 33mm; }
+.t-kojin .k-za { position: absolute; left: 0; bottom: 0; width: 26mm; }
+.t-kojin .k-letter h2 { display: flex; align-items: flex-end; border-bottom: .6mm solid var(--main); font-family: var(--dis); font-size: 16pt; font-weight: 700; line-height: 1.3; }
+.t-kojin .k-letter h2 em { padding: .7mm 5mm .9mm; border-radius: 1.2mm 1.2mm 0 0; background: var(--main); color: #fff; letter-spacing: .08em; }
+.t-kojin .k-letter h2 span { margin-left: auto; font-family: var(--body); font-size: 10pt; font-weight: 400; color: var(--sub); }
+/* 罫線は、白から線の色へ切り替えるだけ（transparent を混ぜると、PDF で黒い細線が出る） */
+.t-kojin .k-body { --lh: 7.5mm; --lines: 6; min-height: calc(var(--lh) * var(--lines)); font-size: 11.5pt; line-height: var(--lh); white-space: pre-line; overflow-wrap: anywhere;
+  background: linear-gradient(#fff 0 calc(var(--lh) - .25mm), var(--line) calc(var(--lh) - .25mm) var(--lh)) 0 0 / 100% var(--lh); }
+.t-kojin .wide { padding-left: 38mm; } .t-kojin .wide .k-za { width: 31mm; }
+
+.t-kojin .k-about { margin-top: 7mm; }
+.t-kojin .k-about h2 { font-family: var(--dis); font-size: 15pt; font-weight: 700; line-height: 1.3; color: var(--green); }
+.t-kojin .k-about ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; margin-top: 2mm; list-style: none; }
+.t-kojin .k-about li { padding: 0 3mm 2mm; border: .4mm solid var(--green); border-radius: 1.5mm; overflow: hidden; font-size: 10.5pt; line-height: 1.5; }
+.t-kojin .k-about li b { display: block; margin: 0 -3mm 1.6mm; padding: .7mm 3mm .8mm; background: var(--green); color: #fff; font-size: 12pt; line-height: 1.5; }
+.t-kojin .k-foot { display: flex; align-items: center; margin-top: 4.5mm; padding: 3mm 0 6mm; border-top: .6mm solid var(--main); }
+.t-kojin .k-foot b { display: block; font-size: 13.5pt; line-height: 1.4; }
+.t-kojin .k-foot p { font-size: 9.5pt; line-height: 1.55; }
+.t-kojin .k-tel { margin-left: auto; padding-right: 5mm; text-align: right; }
+.t-kojin .k-tel small { display: block; font-size: 9.5pt; line-height: 1.3; }
+.t-kojin .k-tel strong { display: block; font-size: 22pt; line-height: 1.1; color: var(--main); }
+.t-kojin .k-qr { width: 18mm; }
