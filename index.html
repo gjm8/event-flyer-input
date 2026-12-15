@@ -7,8 +7,8 @@
 <title>イベントチラシ 入力</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@700;900&family=BIZ+UDPGothic:wght@400;700&family=Barlow+Semi+Condensed:wght@800&display=block">
 <!-- チラシの見た目と組み立て（PC 側の PDF 作りと同じもの）。GitHub Pages では同じ場所に置いてある -->
-<link rel="stylesheet" href="flyer.css?v=f2c518a40f">
-<script src="flyer.js?v=f2c518a40f"></script>
+<link rel="stylesheet" href="flyer.css?v=a857eca9c9">
+<script src="flyer.js?v=a857eca9c9"></script>
 <!-- 画面の見た目を画像にする部品（MIT）。PDF にするときだけ使う -->
 <script src="https://cdn.jsdelivr.net/npm/modern-screenshot@4.7.0/dist/index.js" defer></script>
 <style>
@@ -68,7 +68,10 @@
   .pick .mask {
     position: absolute; left: 6px; bottom: 6px; min-height: 40px; padding: 0 12px; border-radius: 20px;
     border: 2px solid #fff; background: rgba(0,0,0,.65); color: #fff; font-size: 15px; font-weight: 700; white-space: nowrap;
+    max-width: calc(100% - 12px); line-height: 1.25;
   }
+  /* 2枚並ぶと1枚の幅は 116px（画面幅 320）まで狭くなるので、字を小さくして「明るさ・／顔隠し」の2行に折る */
+  .pick.two .mask { white-space: normal; word-break: keep-all; font-size: 14px; padding: 4px 8px; border-radius: 14px; text-align: left; }   /* keep-all: 「顔／隠し」のように言葉の途中で折らない（折るのは <wbr> と空白だけ） */
   .slot-btns { display: flex; gap: 8px; margin: 8px 0; }
   .slot-btns button { flex: 1; min-height: 44px; font-size: 15px; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); }
   .slot input[type=file] { display: none; }
@@ -145,6 +148,8 @@
   .stamp-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .stamp-photo { position: absolute; cursor: crosshair; }
   .stamp-photo > img { width: 100%; height: 100%; display: block; pointer-events: none; }
+  .stamp-photo > .bright-prev { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+  .stamp-bar .bright { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line); font-weight: 700; }
   .stamp { position: absolute; cursor: grab; }
   .stamp:active { cursor: grabbing; }
   .stamp canvas { width: 100%; height: 100%; display: block; pointer-events: none; }
@@ -263,10 +268,11 @@
   </div>
 </div>
 
-<div class="stamp-view" id="stamp-view" role="dialog" aria-modal="true" aria-label="顔を隠す" hidden>
-  <p class="tip">隠したい顔をタップすると、スタンプが付きます。指で動かせます。</p>
+<div class="stamp-view" id="stamp-view" role="dialog" aria-modal="true" aria-label="明るさ・顔隠し" hidden>
+  <p class="tip">下の「明るさ」のつまみで、写真を明るくできます。<br>隠したい顔をタップすると、スタンプが付きます。指で動かせます。</p>
   <div class="stamp-stage" id="stamp-stage"></div>
   <div class="stamp-bar"><div class="in">
+    <div class="zoom bright"><span>明るさ</span><input type="range" id="bright" min="0" max="100" step="1" value="0" aria-label="写真の明るさ"><button type="button" id="bright-reset" disabled>元に戻す</button></div>
     <div class="stamp-kinds" id="stamp-kinds" role="group" aria-label="スタンプの種類"></div>
     <div class="zoom"><span>大きさ</span><input type="range" id="stamp-size" min="4" max="120" step="1" value="26" disabled aria-label="スタンプの大きさ"><button type="button" id="stamp-del" disabled>消す</button></div>
     <div class="stamp-go"><button type="button" id="stamp-cancel">やめる</button><button type="button" id="stamp-ok">決定</button></div>
@@ -308,7 +314,7 @@
   // 画面を開いたとき・裏から戻ったとき・10分ごと・送る直前に、公開している版（version.json）と比べ、
   // 新しければ読み込み直す。入力は下書きに残っているので消えない。
   // APP_VERSION は、GitHub Pages に置くとき deploy_pages.py が版の番号に置き換える（'dev' のままなら確かめない）
-  var APP_VERSION = 'f2c518a40f';
+  var APP_VERSION = 'a857eca9c9';
   var VQ = APP_VERSION === 'dev' ? '' : '?v=' + APP_VERSION;   // 部品も版ごとに別の名前で取り寄せる（古い部品が残らない）
   var newer = '', loadingPhotos = 0, lastSave = null, noteTimer = 0, upgraded = false;
   var checking = false;   // 送るだけ・仕上げへ・PDF にして保存 を押して、版を確かめている間（送っている途中と同じ扱い）
@@ -389,8 +395,9 @@
     annai: ['例）可愛いひつじをお作り下さいね♡', '例）イメージです', '例）毛糸で作ります', '例）飾って下さいね☆彡'],
     houkoku: ['例）皆さま天然石選びに夢中です', '例）見せ合いっこ中(^-^)☆', '例）仕上がりはいかがでしたか？', '例）素敵なオルゴナイトが完成！']
   };
-  // slots の写真は、いつもスタンプを焼き込んだあとのもの（送る・PDF にする・見せるのは、これだけ）。
-  // 元の写真は origs に { src, stamps } で分けて持ち、この端末の下書きにだけ残す（貼り直すときに使う）。スタンプがない写真は null
+  // slots の写真は、いつも明るさとスタンプを焼き込んだあとのもの（送る・PDF にする・見せるのは、これだけ）。
+  // 元の写真は origs に { src, stamps, bright } で分けて持ち、この端末の下書きにだけ残す（直し直すときに使う）。
+  // 明るさもスタンプも触っていない写真は null。bright が無い下書き（12/15 より前）は 0 とみなす
   function noCrops() { return [[null, null], [null, null], [null, null], [null, null]]; }
   // draftId: チラシ1枚の番号（送り直しても同じ）／submissionId: 送信1回の番号（中身を直すたびに新しくする）
   // sentAt: 送った日時（まだなら 0）／dirty: 送ったあとに直したか／rev: 直した回数
@@ -489,7 +496,7 @@
     pick.classList.toggle('two', imgs.length === 2);
     pick.innerHTML = imgs.length ? imgs.map(function (u, k) {
       return '<div class="ph"><img alt="" src="' + u + '"><button type="button" class="del" data-k="' + k + '" aria-label="この写真を消す">×</button>' +
-        '<button type="button" class="mask" data-k="' + k + '">' + (state.origs[i][k] ? 'スタンプを直す' : '顔を隠す') + '</button></div>';
+        '<button type="button" class="mask" data-k="' + k + '">' + (state.origs[i][k] ? '✓ ' : '') + '明るさ・<wbr>顔隠し</button></div>';
     }).join('') : '<span>＋ 写真を選ぶ<small class="dd">（ここにドラッグでも可）</small></span>';
     el.querySelector('.slot-btns').hidden = imgs.length === 0;
     el.querySelector('.b-add').hidden = imgs.length !== 1;
@@ -578,13 +585,63 @@
     return cv;
   }
 
+  // ---------- 明るさ ----------
+  // b: 0〜100（0＝元のまま）。暗い所ほど持ち上げ（白い所が飛びにくい）、くっきりと色の鮮やかさを少し足す。
+  // PC 側で送られた写真を明るくする dev/brighten.py と同じ式（2026-12-15。報告「リース作り」は 45 で作り直した）
+  function brightLut(b) {
+    var t = b / 100, g = 1 / (1 + t), c = 1 + 0.12 * t, lut = new Uint8ClampedArray(256);
+    for (var v = 0; v < 256; v++) lut[v] = Math.round((Math.pow(v / 255, g) - 0.5) * c * 255 + 127.5);
+    return lut;
+  }
+  // src と dst は ImageData の data（同じものを渡してもよい）
+  function applyBright(src, dst, b) {
+    var lut = brightLut(b), s = 1 + 0.2 * b / 100, n = src.length, r, g, bl, y;
+    for (var p = 0; p < n; p += 4) {
+      r = lut[src[p]]; g = lut[src[p + 1]]; bl = lut[src[p + 2]]; y = 0.299 * r + 0.587 * g + 0.114 * bl;
+      dst[p] = y + (r - y) * s; dst[p + 1] = y + (g - y) * s; dst[p + 2] = y + (bl - y) * s; dst[p + 3] = 255;
+    }
+  }
+  // 画面の見本: 写真を小さめ（長い辺 900 まで）の canvas に描いておき、つまみを動かすたびに塗り直す
+  function prepBright() {
+    var im = st.img, z = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas'), c;
+    cv.width = Math.max(1, Math.round(im.naturalWidth * z)); cv.height = Math.max(1, Math.round(im.naturalHeight * z));
+    cv.className = 'bright-prev';
+    try {
+      c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(im, 0, 0, cv.width, cv.height);
+      st.prev = { cv: cv, c: c, base: c.getImageData(0, 0, cv.width, cv.height), out: c.createImageData(cv.width, cv.height) };
+      st.photo.insertBefore(cv, im.nextSibling);
+    } catch (e) { st.prev = null; }
+    drawBright();
+  }
+  function drawBright() {
+    var p = st && st.prev;
+    $('bright').value = st ? st.bright : 0;
+    $('bright-reset').disabled = !st || !st.bright;
+    if (!p) return;
+    p.cv.hidden = !st.bright;
+    if (!st.bright) return;
+    applyBright(p.base.data, p.out.data, st.bright);
+    p.c.putImageData(p.out, 0, 0);
+  }
+  var brightRaf = 0;
+  function setBright(v) {
+    if (!st || !st.ready) return;
+    v = Math.max(0, Math.min(100, Math.round(v)));
+    if (v === st.bright) return;
+    st.bright = v; st.changed = true;
+    if (!brightRaf) brightRaf = requestAnimationFrame(function () { brightRaf = 0; drawBright(); });   // 指を動かしている間は、画面の描き替えに合わせる
+  }
+  $('bright').addEventListener('input', function () { setBright(+$('bright').value); });
+  $('bright-reset').addEventListener('click', function () { setBright(0); });
+
   // stamps の1つ: kind＝絵、x・y＝中心（写真の幅・高さに対する割合）、s＝直径（写真の短い辺に対する割合）
   var st = null, stKind = 'smile', stSize = 0.26;
   function openStamps(i, k) {
     if (busy()) return;
     var o = state.origs[i][k], src = o ? o.src : state.slots[i][k], im = new Image();
     if (!src || st) return;
-    st = { i: i, k: k, was: state.slots[i][k], src: src, img: im, list: o ? JSON.parse(JSON.stringify(o.stamps)) : [], sel: -1, changed: false, pts: {}, ready: false };
+    st = { i: i, k: k, was: state.slots[i][k], src: src, img: im, list: o ? JSON.parse(JSON.stringify(o.stamps || [])) : [], bright: o && o.bright || 0,
+           sel: -1, changed: false, pts: {}, ready: false };
     im.alt = ''; im.draggable = false;
     im.onload = function () {
       if (!st || st.img !== im) return;
@@ -593,6 +650,7 @@
       document.body.style.overflow = 'hidden';
       st.photo = document.createElement('div'); st.photo.className = 'stamp-photo'; st.photo.appendChild(im);
       $('stamp-stage').textContent = ''; $('stamp-stage').appendChild(st.photo);
+      prepBright();
       layStamps(); $('stamp-ok').focus({ preventScroll: true });
     };
     im.onerror = function () { st = null; showErr('写真を開けませんでした。「選び直す」で、もう一度入れてください。'); };
@@ -717,24 +775,29 @@
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); delStamp(); }
     if (e.key === 'Escape') cancelStamps();
   });
-  function cancelStamps() { if (!st.changed || window.confirm('スタンプの変更を、やめてもいいですか？')) closeStamps(); }
+  function cancelStamps() { if (!st.changed || window.confirm('明るさ・スタンプの変更を、やめてもいいですか？')) closeStamps(); }
   $('stamp-cancel').addEventListener('click', cancelStamps);
   $('stamp-ok').addEventListener('click', function () {
     var i = st.i, k = st.k;
     if (!st.changed) { closeStamps(); return; }
-    if (state.slots[i][k] !== st.was) { closeStamps(); showErr('写真が入れ替わったので、スタンプは付けていません。もう一度「顔を隠す」を押してください。'); return; }
-    if (st.list.length) {
-      var cv = document.createElement('canvas'), c = cv.getContext('2d'), w = st.img.naturalWidth, h = st.img.naturalHeight, url;
+    if (state.slots[i][k] !== st.was) { closeStamps(); showErr('写真が入れ替わったので、明るさとスタンプは付けていません。もう一度「明るさ・顔隠し」を押してください。'); return; }
+    if (st.list.length || st.bright) {
+      // 元の写真 → 明るさ → スタンプ の順に焼き込む（スタンプの色は変えない）
+      var cv = document.createElement('canvas'), c = cv.getContext('2d'), w = st.img.naturalWidth, h = st.img.naturalHeight, url, d;
       cv.width = w; cv.height = h;
       c.fillStyle = '#fff'; c.fillRect(0, 0, w, h);
       c.drawImage(st.img, 0, 0, w, h);
+      if (st.bright) {
+        try { d = c.getImageData(0, 0, w, h); applyBright(d.data, d.data, st.bright); c.putImageData(d, 0, 0); }
+        catch (e) { window.alert('写真を明るくできませんでした。もう一度「決定」を押してください。'); return; }
+      }
       st.list.forEach(function (s) { drawStamp(c, s.kind, s.x * w, s.y * h, s.s * Math.min(w, h) / 2); });
       url = cv.toDataURL('image/jpeg', 0.9);
-      if (url.length < 1000) { window.alert('スタンプを写真に付けられませんでした。もう一度「決定」を押してください。'); return; }
-      state.origs[i][k] = { src: st.src, stamps: st.list };
+      if (url.length < 1000) { window.alert('写真に付けられませんでした。もう一度「決定」を押してください。'); return; }
+      state.origs[i][k] = { src: st.src, stamps: st.list, bright: st.bright };
       state.slots[i][k] = url;
     } else {
-      state.origs[i][k] = null;   // 全部消したら、元の写真に戻す
+      state.origs[i][k] = null;   // 明るさを 0 に戻し、スタンプも全部消したら、元の写真に戻す
       state.slots[i][k] = st.src;
     }
     closeStamps();
