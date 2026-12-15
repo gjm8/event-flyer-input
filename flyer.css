@@ -41,6 +41,12 @@ body.print { margin: 0; width: 210mm; height: 297mm; -webkit-print-color-adjust:
 }
 .page .top .z { height: 15.5mm; margin-left: 2.5mm; }
 .page .top .hata { width: 40mm; margin-left: 3mm; align-self: flex-start; }
+/* イベント内覧会のご案内（2026-12-15 社長「4番で」）: 「内覧会」を大きく・薄い黄色（FAX では白）。見出しが長い分、旗を小さくする */
+.page .nairan .kind .in { position: relative; top: -.34mm; white-space: nowrap; line-height: 1; }   /* 大きい字の上下の空きをそろえる */
+.page .nairan .kind .s { font-size: 15pt; }
+.page .nairan .kind .b { margin: 0 .6mm 0 .4mm; font-size: 27pt; letter-spacing: .04em; color: #FFE45C; }
+.page .nairan .kind .g { font-size: 17pt; }
+.page .nairan .hata { width: 26mm; margin-left: 3.5mm; }
 .page .logo { width: 43mm; margin-left: auto; align-self: center; }
 .page .title { margin-top: 2mm; text-align: center; font-size: 26pt; line-height: 1.18; letter-spacing: .01em; word-break: auto-phrase; text-wrap: balance; text-spacing-trim: trim-start; }
 /* 題名の下半分に黄色の線（FAX では消えて、黒い文字だけ残る）。両脇の短い線は、題名が短いときだけ */

@@ -85,7 +85,10 @@
   // ヘッダー: 1段目＝種類（案内・報告）とロゴ、2段目＝題名、3段目＝日付
   function header(type, data, opt, heading) {
     var ev = data.event, hd = el('header', 'hd'), top = el('div', 'top');
-    add(top, el('p', 'kind', heading), art(opt, ART[type].head, 'z'), art(opt, 'i_hata.png', 'hata'), art(opt, 'logo.png', 'logo'));
+    // heading が3つに分かれているとき（イベント内覧会）は、まん中の言葉を大きく見せる
+    var parts = Array.isArray(heading), kd = el('p', 'kind', parts ? null : heading);
+    if (parts) { add(kd, add(el('span', 'in'), el('span', 's', heading[0]), el('span', 'b', heading[1]), el('span', 'g', heading[2]))); hd.className += ' nairan'; }
+    add(top, kd, art(opt, ART[type].head, 'z'), art(opt, 'i_hata.png', 'hata'), art(opt, 'logo.png', 'logo'));
     var d = /^\d{4}-(\d{2})-(\d{2})$/.exec(ev.date || ''), w = /[(（](.)[)）]/.exec(ev.dateLabel || '');
     var when = el('div', 'when');
     add(when, el('span', 'y', ev.year || ''));
@@ -130,7 +133,7 @@
 
   function buildAnnai(page, data, opt) {
     var fx = opt.cfg.fixed, tx = opt.cfg.annai, ev = data.event, ms = data.message || {};
-    var hd = header('annai', data, opt, tx.heading);
+    var hd = header('annai', data, opt, data.kind === 'nairan' && tx.nairanHeading ? tx.nairanHeading : tx.heading);
     var fee = add(el('span', 'fee'), el('small', null, '参加費'), txt(ev.fee || ''));
     add(hd.when, el('span', 'time', String(ev.time || '').replace(/：/g, ':').replace(/～/g, '〜')), fee);
     add(page, hd.el, photoGrid(data, opt));

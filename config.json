@@ -12,6 +12,11 @@
   },
   "annai": {
     "heading": "イベントのご案内",
+    "nairanHeading": [
+      "イベント",
+      "内覧会",
+      "のご案内"
+    ],
     "applyHeading": "参加お申し込み",
     "faxLead": "このまま FAX をお願い致します",
     "applyNote": "※お車でお越しの際は事前にお伝え願います。"

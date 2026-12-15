@@ -7,8 +7,8 @@
 <title>イベントチラシ 入力</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@700;900&family=BIZ+UDPGothic:wght@400;700&family=Barlow+Semi+Condensed:wght@800&display=block">
 <!-- チラシの見た目と組み立て（PC 側の PDF 作りと同じもの）。GitHub Pages では同じ場所に置いてある -->
-<link rel="stylesheet" href="flyer.css?v=a857eca9c9">
-<script src="flyer.js?v=a857eca9c9"></script>
+<link rel="stylesheet" href="flyer.css?v=cc459d8087">
+<script src="flyer.js?v=cc459d8087"></script>
 <!-- 画面の見た目を画像にする部品（MIT）。PDF にするときだけ使う -->
 <script src="https://cdn.jsdelivr.net/npm/modern-screenshot@4.7.0/dist/index.js" defer></script>
 <style>
@@ -33,6 +33,13 @@
   }
   .type-switch button[aria-pressed="true"] { border-color: var(--main); background: var(--main); color: #fff; }
   .type-switch small { display: block; font-size: 12px; font-weight: 400; }
+  /* 案内の見出し: イベント／イベント内覧会 */
+  .kind-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: -6px 0 14px; }
+  .kind-switch button {
+    min-height: 46px; padding: 0 6px; font-size: 16px; font-weight: 700; border-radius: 10px;
+    border: 2px solid var(--line); background: var(--card); color: var(--sub);
+  }
+  .kind-switch button[aria-pressed="true"] { border-color: var(--main); background: var(--main-soft); color: var(--main); }
   section.card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; border: 1px solid var(--line); }
   label.f { display: block; font-weight: 700; margin: 0 0 6px; }
   .f-title { font-weight: 700; }
@@ -193,6 +200,11 @@
     <button type="button" data-type="houkoku" aria-pressed="false">報告<small>開催後・ご様子</small></button>
   </div>
 
+  <div class="kind-switch only-annai" role="group" aria-label="案内の見出し">
+    <button type="button" data-kind-of="event" aria-pressed="true">イベント</button>
+    <button type="button" data-kind-of="nairan" aria-pressed="false">イベント内覧会</button>
+  </div>
+
   <section class="card only-houkoku" hidden>
     <div class="f-title" id="annai-title">案内から選ぶ</div>
     <div class="hint" id="annai-hint">押すと、開催日とイベント名が入ります</div>
@@ -314,7 +326,7 @@
   // 画面を開いたとき・裏から戻ったとき・10分ごと・送る直前に、公開している版（version.json）と比べ、
   // 新しければ読み込み直す。入力は下書きに残っているので消えない。
   // APP_VERSION は、GitHub Pages に置くとき deploy_pages.py が版の番号に置き換える（'dev' のままなら確かめない）
-  var APP_VERSION = 'a857eca9c9';
+  var APP_VERSION = 'cc459d8087';
   var VQ = APP_VERSION === 'dev' ? '' : '?v=' + APP_VERSION;   // 部品も版ごとに別の名前で取り寄せる（古い部品が残らない）
   var newer = '', loadingPhotos = 0, lastSave = null, noteTimer = 0, upgraded = false;
   var checking = false;   // 送るだけ・仕上げへ・PDF にして保存 を押して、版を確かめている間（送っている途中と同じ扱い）
@@ -401,7 +413,8 @@
   function noCrops() { return [[null, null], [null, null], [null, null], [null, null]]; }
   // draftId: チラシ1枚の番号（送り直しても同じ）／submissionId: 送信1回の番号（中身を直すたびに新しくする）
   // sentAt: 送った日時（まだなら 0）／dirty: 送ったあとに直したか／rev: 直した回数
-  var state = { type: 'annai', slots: [[], [], [], []], origs: noCrops(), crops: noCrops(), submissionId: newId(), sending: false,
+  // kind: 案内の見出し。event＝イベントのご案内／nairan＝イベント内覧会のご案内（報告では使わない）
+  var state = { type: 'annai', kind: 'event', slots: [[], [], [], []], origs: noCrops(), crops: noCrops(), submissionId: newId(), sending: false,
                 draftId: newId(), createdAt: Date.now(), updatedAt: 0, sentAt: 0, dirty: false, rev: 0, stored: false };
   var annai = { items: null, loading: false, error: false, all: false };   // 報告の「案内から選ぶ」
   var $ = function (id) { return document.getElementById(id); };
@@ -817,6 +830,20 @@
       } else { setType(ty); saveDraft(); }
     });
   });
+  Array.prototype.forEach.call(document.querySelectorAll('.kind-switch button'), function (b) {
+    b.addEventListener('click', function () {
+      var k = b.getAttribute('data-kind-of');
+      if (k === state.kind || busy()) return;
+      setKind(k); saveDraft();
+    });
+  });
+  function setKind(k) {
+    state.kind = k === 'nairan' ? 'nairan' : 'event';
+    Array.prototype.forEach.call(document.querySelectorAll('.kind-switch button'), function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-kind-of') === state.kind));
+    });
+    updatePreview();
+  }
   function setType(t) {
     state.type = t;
     document.body.className = t;
@@ -881,7 +908,8 @@
     var w = WEEK[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()];
     return (+m[2]) + '月' + (+m[3]) + '日(' + w + ')';
   }
-  function updatePreview() { $('msg-preview').textContent = TEMPLATE.replace('{日付}', dateLabel($('date').value)); }
+  function template(lab) { return TEMPLATE.replace('{日付}', lab).replace('【イベント】', state.kind === 'nairan' ? '【イベント内覧会】' : '【イベント】'); }
+  function updatePreview() { $('msg-preview').textContent = template(dateLabel($('date').value)); }
   $('date').addEventListener('input', updatePreview);
   $('date').addEventListener('change', updatePreview);
 
@@ -932,7 +960,7 @@
   }
 
   function record() {
-    var d = { id: state.draftId, type: state.type, text: {}, caps: [], crops: JSON.parse(JSON.stringify(state.crops)), photoCount: 0,
+    var d = { id: state.draftId, type: state.type, kind: state.kind, text: {}, caps: [], crops: JSON.parse(JSON.stringify(state.crops)), photoCount: 0,
               createdAt: state.createdAt, updatedAt: state.updatedAt, sentAt: state.sentAt, dirty: state.dirty };
     TEXT_IDS.forEach(function (id) { d.text[id] = $(id).value; });
     for (var i = 0; i < 4; i++) { d.caps.push($('cap' + i).value); d.photoCount += state.slots[i].length; }
@@ -983,7 +1011,7 @@
     drafts.slice(0, draftsAll ? drafts.length : DRAFT_FIRST).forEach(function (d) {
       var row = document.createElement('div'), info = span('info', ''), sub = span('sub', ''), name = draftName(d);
       row.className = 'draft';
-      sub.appendChild(span('tag ' + d.type, d.type === 'annai' ? '案内' : '報告'));
+      sub.appendChild(span('tag ' + d.type, d.type !== 'annai' ? '報告' : d.kind === 'nairan' ? '内覧会' : '案内'));
       sub.appendChild(span('st' + (d.sentAt && !d.dirty ? ' sent' : ''), d.sentAt ? (d.dirty ? '送信済み・直しかけ' : '送信済み') : '書きかけ'));
       sub.appendChild(document.createTextNode('　' + when(d.updatedAt)));
       info.appendChild(span('ttl', name)); info.appendChild(sub);
@@ -1012,7 +1040,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.err-field'), clearErr);
     showErr(''); draftErr('');
     setType(d.type);
-    updatePreview();
+    setKind(d.kind);   // 12/15 より前の下書きと「新しく作る」は、イベント
     drawDrafts();
   }
   function newDraft() {
@@ -1203,6 +1231,7 @@
       draftId: state.draftId,
       appVersion: APP_VERSION,
       type: state.type,
+      kind: state.type === 'annai' ? state.kind : '',
       date: $('date').value,
       title: $('title').value.trim(),
       time: $('time').value.trim(),
@@ -1227,14 +1256,14 @@
   function flyerData() {
     var v = $('date').value, m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v), lab = dateLabel(v), year = m ? (+m[1]) + '年' : '';
     return {
-      version: 1, type: state.type,
+      version: 1, type: state.type, kind: state.type === 'annai' ? state.kind : null,
       event: { date: v, year: year, dateLabel: lab, dateLabelFull: year + lab,
                title: $('title').value.trim(), time: $('time').value.trim(), fee: $('fee').value.trim() },
       photos: [0, 1, 2, 3].map(function (i) {
         return { files: state.slots[i].map(function (_, k) { return 'p' + i + k; }),
                  caption: $('cap' + i).value.trim(), crops: state.crops[i] };
       }),
-      message: state.type === 'annai' ? { template: TEMPLATE.replace('{日付}', lab), extra: $('messageExtra').value.trim() } : null,
+      message: state.type === 'annai' ? { template: template(lab), extra: $('messageExtra').value.trim() } : null,
       report: state.type === 'houkoku' ? { body: $('reportBody').value.trim() } : null
     };
   }
